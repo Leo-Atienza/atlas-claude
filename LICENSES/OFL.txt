@@ -4,6 +4,11 @@ Copyright 2018 The Fraunces Project Authors (https://github.com/undercasetype/Fr
 Copyright 2024 The Geist Project Authors (https://github.com/vercel/geist-font.git)
 Copyright 2020 The JetBrains Mono Project Authors (https://github.com/JetBrains/JetBrainsMono)
 
+Fonts in assets/banner/fonts/, and the parts of them inside assets/atlas-banner-*.svg:
+
+Copyright (c) 2017, Darren Embry (https://webonastick.com/), with Reserved Font Name Routed Gothic.
+Copyright 2020 The Jost Project Authors (https://github.com/indestructible-type/Jost)
+
 This Font Software is licensed under the SIL Open Font License, Version 1.1.
 This license is copied below, and is also available with a FAQ at:
 https://openfontlicense.org

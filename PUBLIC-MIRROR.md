@@ -11,6 +11,8 @@ skills. The personal layer is left out.
 3. The same script with `--check` scans the result and fails on any leftover name or anything shaped like a key.
 4. Claude agents read it for what a word list cannot catch.
 5. `scripts/apply-public.js` moves the result into this repo.
+6. If a count changed, `python assets/banner/build.py <skills> <hooks> <commands> <agents>` redraws the README banner. Update
+   the numbers in `README.md` and in the banner's alt text to match.
 
 The words to remove live in `scripts/sanitize-identity.json`, which is gitignored: a published cleaner must not carry the
 words it removes. To run this for your own setup, start from

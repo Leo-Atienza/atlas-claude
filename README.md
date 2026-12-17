@@ -1,8 +1,10 @@
 <p align="center">
   <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="assets/atlas-banner-dark.svg">
-    <source media="(prefers-color-scheme: light)" srcset="assets/atlas-banner-light.svg">
-    <img alt="ATLAS — Autonomous Task, Learning and Agent System" src="assets/atlas-banner-dark.svg" width="880">
+    <source media="(prefers-color-scheme: dark) and (min-width: 1012px)" srcset="assets/atlas-banner-dark.svg">
+    <source media="(prefers-color-scheme: light) and (min-width: 1012px)" srcset="assets/atlas-banner-light.svg">
+    <source media="(prefers-color-scheme: dark)" srcset="assets/atlas-banner-dark-phone.svg">
+    <source media="(prefers-color-scheme: light)" srcset="assets/atlas-banner-light-phone.svg">
+    <img alt="ATLAS: skills, guardrails and memory for Claude Code. A star chart turns to the tool that answers each request: 48 skills, 53 hooks, 27 commands and 21 agents." src="assets/atlas-banner-light.svg" width="1280">
   </picture>
 </p>
 
@@ -17,13 +19,13 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/version-10.76.3-B07D28?style=flat-square" alt="Version 10.76.3">
-  <img src="https://img.shields.io/badge/for-Claude_Code-4A4135?style=flat-square" alt="For Claude Code">
-  <img src="https://img.shields.io/badge/skills-48_active-6B5E4B?style=flat-square" alt="Active skills">
-  <img src="https://img.shields.io/badge/hooks-53_active-6B5E4B?style=flat-square" alt="Active hooks">
-  <img src="https://img.shields.io/badge/commands-27-6B5E4B?style=flat-square" alt="Commands">
-  <img src="https://img.shields.io/badge/agents-21-6B5E4B?style=flat-square" alt="21 agents">
-  <img src="https://img.shields.io/badge/license-MIT-8F7F67?style=flat-square" alt="MIT license">
+  <img src="https://img.shields.io/badge/version-10.76.3-D23B28?style=flat-square" alt="Version 10.76.3">
+  <img src="https://img.shields.io/badge/for-Claude_Code-14213D?style=flat-square" alt="For Claude Code">
+  <img src="https://img.shields.io/badge/skills-48_active-3F4A66?style=flat-square" alt="Active skills">
+  <img src="https://img.shields.io/badge/hooks-53_active-3F4A66?style=flat-square" alt="Active hooks">
+  <img src="https://img.shields.io/badge/commands-27-3F4A66?style=flat-square" alt="Commands">
+  <img src="https://img.shields.io/badge/agents-21-3F4A66?style=flat-square" alt="21 agents">
+  <img src="https://img.shields.io/badge/license-MIT-3C9560?style=flat-square" alt="MIT license">
 </p>
 
 ---
@@ -346,6 +348,8 @@ Keeping your own public copy? [`scripts/export-public.js`](scripts/export-public
 ## License
 
 The ATLAS code and docs are [MIT](LICENSE). Skills that came from other projects keep their own licence, which is in their folder (`LICENSE` or `NOTICE.md`). One to note: [`skills/trailofbits-security`](skills/trailofbits-security/) is CC BY-SA 4.0, so changes you publish must use the same licence.
+
+The banner is drawn by [`assets/banner/build.py`](assets/banner/build.py). Its stars and Milky Way are real, from [d3-celestial](https://github.com/ofrohn/d3-celestial) (BSD-3-Clause), and its lettering is [Routed Gothic](https://webonastick.com/fonts/routed-gothic/) and [Jost](https://indestructibletype.com/Jost.html) (OFL-1.1).
 
 <p align="center">
   <sub>Built with Claude Code · <a href="https://github.com/Leo-Atienza">github.com/Leo-Atienza</a></sub>
