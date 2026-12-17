@@ -1,9 +1,9 @@
 ---
 name: tactile
-description: the user's entry point for building or beautifying any mobile/app UI — Expo/React Native screens, native iOS (SwiftUI), native Android (Jetpack Compose), or full apps. Produces distinctive, production-grade mobile code that avoids generic AI app aesthetics, grounded in project context first. Prefer this over the raw mobile-app-design skill (SK-126) for any actual build — tactile supersedes it and loads it as its principles library. Call with 'craft' for the full shape-then-build flow, or 'teach' to set up design context.
+description: "the user's entry point for building or beautifying any mobile UI — Expo/React Native, SwiftUI, Jetpack Compose, or full apps. Distinctive, production-grade mobile code grounded in project context, avoiding generic AI app aesthetics. Also reviews: critique a mobile screen or screenshot, or check a Figma/Stitch-to-RN translation, against HIG, Material 3 and the RN pitfalls. Verbs: craft (shape then build), review, teach (set up design context)."
 user-invocable: true
-argument-hint: "[craft|teach]"
-license: Apache 2.0. Based on Anthropic's frontend-design / impeccable structure and the user's mobile-app-design skill. See NOTICE.md for attribution.
+argument-hint: "[craft|review|teach]"
+license: Apache 2.0. Based on Anthropic's frontend-design / impeccable structure and the user's former mobile-app-design skill (merged in). See NOTICE.md for attribution.
 ---
 
 This skill guides creation of distinctive, production-grade mobile interfaces that avoid generic "AI app slop" aesthetics. Implement real working screens — Expo/React Native, native SwiftUI, or Jetpack Compose — with exceptional attention to touch, motion, platform fidelity, and the details that separate a shipped app from a template.
@@ -35,6 +35,8 @@ Commit to a BOLD aesthetic direction. Mobile is not a smaller website — it is 
 - **Tone**: Pick an extreme and commit. Mobile flavors worth choosing between: iOS-modern glass (translucent layers, squircles, depth), Material-expressive (bold color, tonal surfaces, motion), system-honest native (lean on platform components, near-zero custom chrome), editorial-app (type-led, magazine cadence), playful/toy-like (chunky, springy, characterful), fitness-zen (calm, spacious, one-number focus), fintech-precise (dense, gridded, trustworthy). There are many more — design one true to the brief.
 - **Constraints**: Framework (Expo/RN vs native), minimum OS, device classes, accessibility floor, performance targets (60fps lists, fast TTI).
 - **Differentiation**: What makes this app UNFORGETTABLE in the first five seconds of use? What is the one moment — a transition, a gesture, a hero number — someone will remember?
+
+**Before you commit, run the direction pass** ([direction-finding.md](reference/direction-finding.md)) on a new app or a new look: answer the four questions, ban the default app for the category, list the subject's world, and write three directions that differ in structure. The seven flavors above are the rendered library; the wider pool is `~/Documents/Wiki/wiki/app-dev/design-directions.md` (14 directions from shipping apps and 18 signature interaction patterns, each unrendered, so a parent or a candidate to prove, never a paste). Pick one or two signature patterns and spend the motion, haptic and sound budget there.
 
 **CRITICAL**: Choose a clear conceptual direction and execute it with precision. A restrained system-honest app and a maximalist glass app both work. The key is intentionality, not intensity. Honor the platform unless the brand has a specific reason to diverge — and when you diverge, do it everywhere, deliberately, not by accident.
 
@@ -93,7 +95,7 @@ Syne
 
 Reject every font that appears in the reflex_fonts_to_reject list. They are your training-data defaults and they create monoculture across apps. **Syne in particular is the most overused "distinctive" display font and is an instant AI design tell. Never use it.** Leaning entirely on the platform system face is a valid *system-honest* choice — but only when that is the deliberate direction, paired with strong weight/color hierarchy, not a default you fell into.
 
-Step 3. Browse a font catalog with the 3 brand words in mind. Sources: Google Fonts, Pangram Pangram, Future Fonts, Adobe Fonts, ABC Dinamo, Klim Type Foundry, Velvetyne. The ui-ux-catalog skill (SK-133) holds searchable font pairings — a valid candidate source, but every returned row is subject to this procedure: any pairing containing a reflex_fonts_to_reject font is rejected outright, and the final pick must still pass Step 4. Look for something that fits the brand as a *physical object* — a transit-card display, a hand-painted shop sign, a 1970s mainframe terminal manual, a fabric label inside a coat. Reject the first thing that "looks designy" — that's the trained reflex too. Confirm it ships a variable or multi-weight family (mobile leans hard on weight contrast) and bundles cleanly via `@expo-google-fonts/*` or a local `.ttf`.
+Step 3. Browse a font catalog with the 3 brand words in mind. Sources: Google Fonts, Pangram Pangram, Future Fonts, Adobe Fonts, ABC Dinamo, Klim Type Foundry, Velvetyne. impeccable's design catalog (`skills/impeccable/reference/catalog/index.md`) holds searchable font pairings — a valid candidate source, but every returned row is subject to this procedure: any pairing containing a reflex_fonts_to_reject font is rejected outright, and the final pick must still pass Step 4. Look for something that fits the brand as a *physical object* — a transit-card display, a hand-painted shop sign, a 1970s mainframe terminal manual, a fabric label inside a coat. Reject the first thing that "looks designy" — that's the trained reflex too. Confirm it ships a variable or multi-weight family (mobile leans hard on weight contrast) and bundles cleanly via `@expo-google-fonts/*` or a local `.ttf`.
 
 Step 4. Cross-check the result. The right font for an "elegant" brief is NOT necessarily a serif. The right font for a "technical" brief is NOT necessarily a sans-serif. If your final pick lines up with your reflex pattern, go back to Step 3.
 </font_selection_procedure>
@@ -113,7 +115,7 @@ DO NOT use four+ text sizes on one screen.
 ### Color & Theme
 → *Consult [mobile color reference](reference/mobile-color.md) for semantic token roles, OKLCH tinting, status containers, and the deeper material on contrast.*
 
-Commit to a cohesive palette expressed as **semantic tokens** — never raw hex in screen code. For industry-specific palette candidates, query the ui-ux-catalog skill (SK-133); catalog rows are starting points only — adapt them into your token system, never paste raw.
+Commit to a cohesive palette expressed as **semantic tokens** — never raw hex in screen code. For industry-specific palette candidates, query impeccable's design catalog (`skills/impeccable/reference/catalog/index.md`); catalog rows are starting points only — adapt them into your token system, never paste raw.
 
 <color_principles>
 Always apply these — do not consult a reference, just do them:
@@ -129,7 +131,7 @@ Always apply these — do not consult a reference, just do them:
 Theme (light vs dark) should be DERIVED from audience and context of use, not picked from a default. Read the brief and ask: when is this app opened, by whom, in what light?
 
 - A meditation/sleep app used in bed → dark
-- A fasting tracker glanced at on a sunny walk → light
+- A step counter glanced at on a sunny walk → light
 - A trading app used in fast sessions → dark
 - A kids' chore app → light
 - A photography portfolio app → dark (let the images carry the color)
@@ -150,6 +152,8 @@ DO NOT use pure `#000` / `#fff` as your primary ink and surface.
 ### Layout & Space
 → *Consult [mobile spacing reference](reference/mobile-spacing.md) for the grid, tokens, RN flex/gap layout, and bento patterns.*
 → *Consult [navigation & IA reference](reference/navigation-and-ia.md) when choosing screen structure — tabs vs stacks vs modals vs sheets, and Expo Router conventions.*
+→ *Consult [screen archetypes reference](reference/screen-archetypes.md) BEFORE laying out any route — the six content shapes (dashboard, feed, detail, settings, composer, paywall), what occupies the first frame of each, and the failure mode each one has.*
+→ *Consult [mobile option boards](reference/mobile-option-boards.md) when the direction is open and the user should pick from several built screens — device frames at true logical size, light+dark paired, rendered headlessly with `shot.mjs`.*
 
 <spatial_principles>
 Always apply these — do not consult a reference, just do them:
@@ -234,6 +238,8 @@ Mobile motion is native motion. Derive the motion personality from the same 3 br
 
 ### State & Content
 → *Consult [state patterns reference](reference/state-patterns.md) for onboarding, empty, loading, error, offline, and permission states.*
+→ *Consult [store listing reference](reference/store-listing.md) before shipping — screenshots 1–3 are what a searcher sees, the preview video autoplays muted, and Apple forbids alpha in screenshots while Play requires it in the icon.*
+→ *Consult [mobile copy reference](reference/mobile-copy.md) for the words — the container decides the length before the sentence exists, plus permission strings (the one copy Apple reads before approving), the mobile error taxonomy, destructive-confirm verbs, and why a shorter synonym is an accessibility fix under Dynamic Type.*
 
 **DO**: Design empty states that teach the interface, not just say "nothing here." Use skeletons over spinners for content that has a known shape.
 **DO**: Write the real copy from the brief BEFORE building layout. Real copy shapes structure; placeholder copy produces placeholder design.
@@ -279,6 +285,21 @@ If this skill is invoked with the argument "craft" (e.g., `/tactile craft [featu
 
 ---
 
+## Review Mode
+
+Use when the ask is to judge, not build: "review my mobile UI", "polish this screen", "what's wrong with this screenshot", "does this match the design", or `/tactile review [screen or file]`. This is the review playbook that used to be the separate `mobile-app-design` skill.
+
+1. **Context is optional here.** A review does not wait for `/tactile teach`. If `.tactile.md` exists, read it and judge against it; if not, review against the principles and say in one line that the brand context was not available.
+2. Read [design principles](reference/design-principles.md): the 8-rule model, the glass playbook and the 8-item smell test.
+3. Walk [the review checklist](reference/review-checklist.md), all 22 items. Each item that fails is one finding.
+4. React Native code or a web/Figma/Stitch design being translated to RN: check it against [RN translation traps](reference/rn-translation-traps.md) (15 traps, symptom → fix). If the code is on disk, also run the [audit rules](reference/audit-rules.md) grep sheet.
+5. A design reference exists (Figma, Stitch, screenshot, mockup): the gap list belongs to `/design-check`, which runs before any fix.
+6. Report numbered findings, most severe first, each with the rule it breaks, where it is (file:line or the region of the screenshot) and the fix. **Do not edit code in a review**: the user picks which findings to implement.
+
+Canonical sources (HIG, Material 3, Refactoring UI, WCAG) with what to look for in each: [design references](reference/design-references.md).
+
+---
+
 ## Teach Mode
 
 If this skill is invoked with the argument "teach" (e.g., `/tactile teach`), skip all design work above and instead run the teach flow below. This is a one-time setup that gathers design context for the project.
@@ -310,7 +331,7 @@ STOP and call the AskUserQuestion tool to clarify. Focus only on what you couldn
 
 #### Brand & Aesthetic
 - Brand personality in 3 words?
-- Aesthetic direction (iOS-modern glass / Material-expressive / system-honest / editorial / playful / fitness-zen / fintech-precise)? Reference apps, and anti-references?
+- Aesthetic direction (iOS-modern glass / Material-expressive / system-honest / editorial / playful / fitness-zen / fintech-precise)? Reference apps, and anti-references? — each of the seven is **defined** in `~/Documents/Wiki/wiki/app-dev/design-language-library.md` (what it is, the moves that make it cohere, where it breaks); read it before offering the list, so the answer means something specific. If none of the seven fits, or the brief says to surprise, offer two or three candidates from `~/Documents/Wiki/wiki/app-dev/design-directions.md` as well, each with its fit line, and run [direction-finding.md](reference/direction-finding.md).
 - Light, dark, or both — and is there a reason tied to context of use?
 
 #### Platform Conventions & Accessibility

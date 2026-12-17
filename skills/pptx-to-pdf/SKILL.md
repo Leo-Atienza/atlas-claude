@@ -1,6 +1,6 @@
 ---
 name: pptx-to-pdf
-description: "Convert PowerPoint decks to PDF with full visual fidelity (fonts, images, charts, theme, layout) by driving the real PowerPoint or LibreOffice engine. Use whenever the user asks to convert .pptx/.ppt to PDF, export slides or a deck as PDF, or 'turn this presentation into a PDF'. Triggers on /pptx-to-pdf, 'pptx to pdf', 'convert PowerPoint to PDF', 'export slides as PDF', 'save deck as PDF'."
+description: "Convert PowerPoint decks to PDF with full visual fidelity by driving the real PowerPoint or LibreOffice engine. Use when asked to convert .pptx/.ppt to PDF or export slides or a deck as PDF — /pptx-to-pdf, \"pptx to pdf\", \"convert PowerPoint to PDF\", \"export slides as PDF\", \"save deck as PDF\"."
 ---
 
 # PPTX → PDF
@@ -38,7 +38,7 @@ PDF exists and report its path back to the user.
 
 ## Engines (auto-detected)
 - `--engine auto` (default): **PowerPoint if installed → else LibreOffice.** PowerPoint is preferred because it honors PowerPoint's "shrink text on overflow" autofit; LibreOffice ignores autofit and can **clip overflowing text boxes** on export (verified 2026-06-04 — LibreOffice dropped the bottom of an autofit slide that PowerPoint rendered in full).
-- This machine has **both** PowerPoint (Office16) and LibreOffice installed, so `auto` uses PowerPoint for full fidelity.
+- With both PowerPoint and LibreOffice installed, `auto` uses PowerPoint for full fidelity.
 - `--engine libreoffice` — force the free, fully-headless path (no PowerPoint session). Fine for decks that don't rely on autofit; risks clipping on dense slides.
 - `--engine powerpoint` — force perfect fidelity.
 - No engine found → exit 1 with install hints.
@@ -50,4 +50,4 @@ PDF exists and report its path back to the user.
 - Self-check anytime: `uv run ~/.claude/scripts/convert-pptx-to-pdf.py --self-test` (builds a 2-slide deck, converts, asserts a 2-page PDF, exits 0/1).
 
 ## User-facing entry point
-Slash command: `/pptx-to-pdf <path-to-deck.pptx>` (see `commands/pptx-to-pdf.md`) — same capability, user-invocable.
+Invocation: `/pptx-to-pdf <path-to-deck.pptx>` runs this skill directly (its command twin `commands/pptx-to-pdf.md` was retired v10.30.0).

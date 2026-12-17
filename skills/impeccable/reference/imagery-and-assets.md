@@ -37,11 +37,11 @@ Use the iconify MCP. **ONE icon family per project** — Lucide OR Phosphor OR T
 
 ### Logos
 
-Third-party brand logos (integrations grid, "trusted by" rows): use 21st-dev `logo_search` when available. Never redraw or approximate a brand's mark.
+Third-party brand logos (integrations grid, "trusted by" rows): use the 21st MCP's `search_logo` when available — free and unmetered, returns light + dark SVG urls from the open svgl.app library (the tool was called `logo_search` before the 2026 rename). Never redraw or approximate a brand's mark.
 
 ### 3D, type & designed-imagery sources
 
-Beyond photos and icons, the web-dev brain's shelf (`<your-vault-path>/wiki/web-dev/resources.md`) carries the source layer for art-directed raw material: **Poly Haven** (CC0 HDRIs / PBR / models — what makes a threejs scene look *rendered*, not shaded) and **Shapefest** (art-directed 3D render PNGs, no WebGL needed); **Fontshare / Velvetyne** (distinctive, ban-clearing display faces — the *pairing* still runs the font procedure + bans); **Lummi** (designed / AI illustration & 3D-render imagery, when the strategy is illustration, not photography). Check each license before shipping; 3D stays under the one-signature-effect rule.
+Beyond photos and icons, the web-dev brain's shelf (`~/Documents/Wiki/wiki/web-dev/resources.md`) carries the source layer for art-directed raw material: **Poly Haven** (CC0 HDRIs / PBR / models — what makes a threejs scene look *rendered*, not shaded) and **Shapefest** (art-directed 3D render PNGs, no WebGL needed); **Fontshare / Velvetyne** (distinctive, ban-clearing display faces — the *pairing* still runs the font procedure + bans); **Lummi** (designed / AI illustration & 3D-render imagery, when the strategy is illustration, not photography). Check each license before shipping; 3D stays under the one-signature-effect rule. Two more on the 3D branch since 2026-09, both in [signature-effects.md](signature-effects.md) § G: **ThreeUI** (MIT, 160+ copy-in three.js scenes — a vetted starting scene, re-coloured to brand) and `img2threejs` (image → procedural three.js, **unvetted** — licence first).
 
 ### Self-Generated
 
@@ -112,6 +112,23 @@ The link preview is the first impression most visitors get — design it like a 
 - One per site minimum; per-page variants for articles and products.
 
 And the favicon must exist — a real glyph drawn from the brand mark or display font, never the framework default. A default Vite/Next favicon in the tab undoes everything else on the page.
+
+### Testing a mark you drew (logo, wordmark, favicon)
+
+v10.22, after kaankiziltug/logo-design-skill (MIT; the tools are vendored in `scripts/logo/` without its trademarked logo library). Two scripts, Python standard library only:
+
+```
+python ~/.claude/skills/impeccable/scripts/logo/svg_audit.py mark.svg                 # FAIL: live <text>, embedded raster, foreignObject; WARN: filters, gradients, near-miss angles, tiny details, fake white knockouts
+python ~/.claude/skills/impeccable/scripts/logo/preview_sheet.py mark.svg -o sheet.html # size ladder from 16 px, pixel favicon, light/dark/brand/photo/pattern grounds, greyscale, squint, mirror, 180°, tab/app-icon/avatar/header contexts
+```
+
+Screenshot the sheet with `shot.mjs` and look at every row. Add `--refs a.svg b.svg` to put competitors' marks on the same shelf. Then the tests that need judgement:
+- **Reversed weight.** White on black looks heavier than black on white (irradiation). If it does, ship a slightly thinned reversed file.
+- **Unintended readings.** Rotate 90° and 180°, view it tiny and far away, and show it to someone who hasn't seen the brief: accidental letters, body parts, hazard signs, political or religious symbols.
+- **Letter test.** Every customised letter still reads as its letter at first glance.
+- **Junctions.** Zoom into every place strokes meet: no notches, slivers or hairline gaps.
+- **Circular crop.** It survives a round avatar.
+- **Trademark.** Recommend a trademark search and a reverse image search before launch. You can't give legal clearance, so say so.
 
 ## Anti-Slop Bans
 

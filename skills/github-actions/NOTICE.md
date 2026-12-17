@@ -27,3 +27,14 @@
 ## Safety verification
 
 Pure documentation (`.md` only); no executable scripts. The skill contains GitHub Actions **YAML workflow templates** and `gh`/GitHub-API artifact-download commands as illustrative CI patterns — copied into the user's own repo by the user, never auto-executed by the skill. Danger-pattern grep at vendor time on 2026-06-19 returned **no matches**.
+
+## ATLAS additions (v10.22, 2026-10-21, harvest finding 47)
+
+| Local path | Source | Notes |
+|---|---|---|
+| `references/hardened-ci.md` | original synthesis | The hardening rules, after Chuloo/mural `.github/` (MIT © 2026 Hackmamba). |
+| `templates/leak-scan.yml` | Chuloo/mural `.github/workflows/secrets.yml` @ `607c3bbc28f2` (MIT © 2026 Hackmamba) | Copied; renamed, header comment added. Pins re-checked with `gh api` on 2026-10-21. |
+| `templates/checks-node.yml` | Chuloo/mural `.github/workflows/checks.yml` @ `607c3bbc28f2` (MIT) | The hardening kept; the Swift and Postgres jobs replaced by one Node job; setup-node bumped to v7.1.0 (`949feb24…`). |
+| `templates/gitleaks.toml` | Chuloo/mural `.github/gitleaks.toml` @ `607c3bbc28f2` (MIT) | The shape only: default rules plus a commented allowlist example; mural's own allowlist entries dropped. |
+
+The `SKILL.md` description gained one clause and the routing note one paragraph pointing here.

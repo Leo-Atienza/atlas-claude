@@ -21,14 +21,14 @@ All pins verified **2026-07-12** (v9 Wave 0). Every tool free — caps stated.
 ## C7 — post-ship ops routes (the system currently ships blind)
 Recipes, no new machinery — add to `resources.md` + the build-workflow **Measure** stage:
 - **Error tracking:** Sentry Developer tier — **5k errors/mo, 1 user, 30-day retention, hard-stops at cap** (verified 2026-07-12). GlitchTip = self-host escape hatch (Sentry-SDK-compatible).
-- **Field CWV** (closes the recorded THE-gap): `@vercel/speed-insights` — the user is Vercel **Pro** so Hobby caps don't bind. `[the user: enable per-project in the Vercel dashboard + re-auth the vercel MCP — the one step only you can do.]`
+- **Field CWV** (closes the recorded THE-gap): `@vercel/speed-insights` — on Vercel Pro the Hobby caps don't bind. `[USER: enable per-project in the Vercel dashboard + re-auth the vercel MCP — the one step only you can do.]`
 - **Uptime:** Uptime Kuma (self-host, unlimited) or UptimeRobot free (50 monitors @5min; ToS = non-commercial only).
 - **Analytics:** Vercel Web Analytics (Pro) or Plausible/Umami self-host. The existing "analytics ⇒ privacy-policy page" rule covers compliance.
 
 ## C9 — taste-feedback loop (crown seam, wired in the sous-chef)
 cook-log's "post-delivery edits" field IS an A1 correction signal. Over months, "beautiful
 by default without the user editing after" becomes measurable (scorecard: post-delivery edit
-rate ↓) and self-improving (his palate → injected design instincts via A3). The parts exist
+rate ↓) and self-improving (the user's palate → injected design instincts via A3). The parts exist
 after Wave 3; cook-log entries feed behavior-mine.
 
 ## C8 — `create-atlas-web` (the biggest single lever)
@@ -36,10 +36,10 @@ A GitHub template repo pre-wired with EVERYTHING above + Next 16 + Tailwind v4 +
 starter-tokens.css + designed 404/error/loading + robots/sitemap/manifest/JSON-LD/OG +
 Vitest + Playwright(+axe+VR) + lighthouserc + size-limit + flat ESLint + security headers +
 optional Sentry + a ~60-line project CLAUDE.md (definition-of-done). Day-one output starts
-ABOVE the bar. `[the user — conservative default this run: build it in a LOCAL dir, run every gate
+ABOVE the bar. `[USER — conservative default this run: build it in a LOCAL dir, run every gate
 locally, STOP before `gh repo create` — repo creation + naming waits for you.]` The full
 scaffold + acceptance run (preflight --strict 0 + LH ≥90/95 + CI green) is a live-environment
-step best done with you awake; these template files are its building blocks.
+step best done while you are present; these template files are its building blocks.
 
 ## Stack refresh (verified 2026-07-12, folded into web-dev/stack.md)
 ESLint **10.7.0** (flat-config only). Playwright **1.61.1** (+ Test Agents planner/generator/

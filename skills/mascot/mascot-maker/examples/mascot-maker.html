@@ -1,0 +1,107 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>mascot-maker — the project's own mascot</title>
+<style>
+  /* ---- mascot-maker example: Maki, the maker-bot ----------------------
+     The mascot for the project itself. A deliberately DIFFERENT silhouette
+     from Clawd (limbed robot), Xo (one-eyed orb) and Dash (rocket): a
+     compact, rounded SQUARE HEAD — a little maker-bot — that blinks and
+     emits a fresh "pixel-spark" from its antenna every loop. That spark
+     is the whole idea: this is the bot that *makes* mascots out of blocks.
+     Built from Unicode Block Elements only (U+2580-U+259F).
+     Brand: project terracotta (#D2563A) on black, cream wordmark.
+  --------------------------------------------------------------------- */
+  html, body { margin: 0; background: #000; font-family: monospace; overflow: hidden; }
+  .stage {
+    position: relative;
+    width: 600px;
+    height: 600px;
+    background: radial-gradient(circle at 50% 40%, #1a1a1a 0%, #000 70%);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+  }
+  #mascot {
+    font-size: 64px;
+    line-height: 1.0;
+    white-space: pre;
+    color: #D2563A;
+    text-align: center;
+    user-select: none;
+    text-shadow: 0 0 30px rgba(210,86,49,0.55);
+    transition: transform 0.16s ease, text-shadow 0.16s ease;
+  }
+  #mascot.spark { text-shadow: 0 0 34px rgba(245,205,130,0.7), 0 0 14px rgba(242,176,90,0.6); }
+  #label {
+    margin-top: 44px;
+    color: #5a5a5a;
+    font-size: 18px;
+    letter-spacing: 6px;
+    text-transform: uppercase;
+  }
+</style>
+</head>
+<body>
+<div class="stage">
+  <div id="mascot"></div>
+  <div id="label">mascot-maker</div>
+</div>
+<script>
+// Maki's expression set. The rounded square head stays put (top row, forehead,
+// bottom row and the two side columns never change); only the antenna spark,
+// the eyes and the mouth move. Every glyph is a Block Element so the head stays
+// seamless at any state.
+//   r0 = antenna / emitted pixel-spark   r3 = eyes
+//   r1 = head top (rounded)              r4 = mouth
+//   r2 = forehead (solid)                r5 = head bottom (rounded)
+const poses = {
+  // calm, eyes open, gentle smile
+  default: { r0: "    ▄    ", r1: "▟███████▙", r2: "█████████", r3: "██ ███ ██", r4: "███▄▄▄███", r5: "▜███████▛", spark: false },
+  // eyes closed
+  blink:   { r0: "    ▄    ", r1: "▟███████▙", r2: "█████████", r3: "█████████", r4: "███▄▄▄███", r5: "▜███████▛", spark: false },
+  // antenna tip energizes — a fresh pixel forming
+  make1:   { r0: "    █    ", r1: "▟███████▙", r2: "█████████", r3: "██ ███ ██", r4: "███▄▄▄███", r5: "▜███████▛", spark: true  },
+  // ...and bursts into a spark — the "making" beat
+  make2:   { r0: "   ▟█▙   ", r1: "▟███████▙", r2: "█████████", r3: "██ ███ ██", r4: "███▄▄▄███", r5: "▜███████▛", spark: true  },
+};
+
+const el = document.getElementById("mascot");
+function render(poseName, bob) {
+  const p = poses[poseName];
+  el.textContent = [p.r0, p.r1, p.r2, p.r3, p.r4, p.r5].join("\n");
+  el.style.transform = `translateY(${bob}px)`;
+  el.classList.toggle("spark", !!p.spark);
+}
+
+// Why the on-screen timings below sum to ~12.9s but we render with
+// --duration 4300:  headless frame-capture advances the page roughly 3x slower
+// than realtime, so a ~12.9s authored sequence is what lands ONE clean loop
+// inside the 4.3s GIF (the 3x capture slowdown and the 3x playback compression
+// cancel out, so the *played* motion stays snappy). The long calm holds at the
+// start and end keep the loop point seamless if capture speed drifts.
+// One blink + one "make" spark per loop.
+const sequence = [
+  { pose: "default", bob: 0,   ms: 4200 },
+  { pose: "blink",   bob: 0,   ms: 360  },
+  { pose: "default", bob: 0,   ms: 2100 },
+  { pose: "default", bob: -2,  ms: 1080 },
+  { pose: "make1",   bob: -10, ms: 600  },
+  { pose: "make2",   bob: -14, ms: 720  },
+  { pose: "default", bob: -6,  ms: 780  },
+  { pose: "default", bob: 0,   ms: 3060 },
+];
+
+let step = 0;
+function animate() {
+  const s = sequence[step % sequence.length];
+  render(s.pose, s.bob);
+  step++;
+  setTimeout(animate, s.ms);
+}
+animate();
+</script>
+</body>
+</html>

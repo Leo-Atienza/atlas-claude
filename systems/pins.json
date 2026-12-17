@@ -1,0 +1,19 @@
+{
+  "_description": "Version pins the web and app skills state in their text. `find` is the literal string that must still be in `file`; `version` is compared with the npm `latest` tag at `level` (major | minor). Run: node systems/pins-check.mjs. A STALE line means: re-read the library's release notes, then update the skill and this row together. Seeded 2026-11-14 from the freshness audit.",
+  "pins": [
+    { "pkg": "next", "version": "16.4.6", "level": "minor", "find": "16.4.6", "file": "commands/new-web.md" },
+    { "pkg": "next", "version": "16.4.6", "level": "minor", "find": "16.4.6", "file": "skills/next-upgrade/SKILL.md" },
+    { "pkg": "tailwindcss", "version": "4.3.3", "level": "minor", "find": "4.3.3", "file": "commands/new-web.md" },
+    { "pkg": "better-auth", "version": "1.7", "level": "minor", "find": "Better Auth 1.7", "file": "skills/better-auth/SKILL.md" },
+    { "pkg": "drizzle-orm", "version": "0.45.4", "level": "minor", "find": "0.45.4", "file": "skills/drizzle-neon/SKILL.md" },
+    { "pkg": "ai", "version": "7", "level": "major", "find": "AI SDK 7", "file": "skills/vercel-ai-sdk/SKILL.md" },
+    { "pkg": "vitest", "version": "5.1", "level": "minor", "find": "5.1", "file": "skills/vitest-testing/SKILL.md" },
+    { "pkg": "three", "version": "0.187", "level": "minor", "find": "0.187", "file": "skills/threejs/SKILL.md" },
+    { "pkg": "lenis", "version": "1.3.27", "level": "minor", "find": "1.3.27", "file": "skills/gsap/reference/lenis.md" },
+    { "pkg": "motion", "version": "14", "level": "major", "find": "Motion 14", "file": "skills/gsap/reference/motion.md" },
+    { "pkg": "expo", "version": "58", "level": "major", "find": "SDK 58", "file": "skills/eas-release/SKILL.md" },
+    { "pkg": "eas-cli", "version": "27.10.0", "level": "major", "find": "27.10.0", "file": "skills/eas-release/SKILL.md" },
+    { "pkg": "nativewind", "version": "4.2.7", "level": "minor", "find": "4.2.7", "file": "commands/new-mobile-app.md" },
+    { "pkg": "@tauri-apps/cli", "version": "2.12", "level": "minor", "find": "2.12", "file": "commands/new-desktop-app.md" }
+  ]
+}

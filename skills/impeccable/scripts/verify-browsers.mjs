@@ -22,7 +22,8 @@
  *   (--a11y additionally needs: npm i -g @axe-core/playwright)
  *
  * Exit 0 = all engines rendered with no console errors and motion was observed
- *          (+ with --a11y: no serious/critical WCAG violation).
+ *          (+ with --a11y: no serious/critical WCAG violation, and a Tab walk
+ *          with visible focus at every stop and no focus trap).
  * Exit 1 = at least one engine had console errors, a render failure, or a
  *          scroll-through that produced zero visual change (dead animation);
  *          or, with --a11y, a serious/critical a11y violation. The render verdict
@@ -155,9 +156,43 @@ async function runEngine(engine) {
     const page = await ctx.newPage();
     await page.goto(URL, { waitUntil: 'networkidle', timeout: 30000 });
     await page.waitForTimeout(500);
-    // visible if the body has non-trivial rendered text height
-    const textLen = await page.evaluate(() => document.body.innerText.replace(/\s+/g, '').length);
-    result.reducedMotion = { visibleTextChars: textLen, ok: textLen > 80 };
+    // innerText still counts text at opacity 0, so a reveal stuck at opacity 0 passed the old
+    // length check. Also list laid-out headings, paragraphs and links whose effective opacity
+    // (ancestors multiplied in) is below 0.05, or whose visibility is hidden.
+    // Check from juliobsz/skills jury/scripts/shoot.mjs (MIT), 2026-10-19.
+    const rm = await page.evaluate(() => {
+      const effOpacity = (el) => {
+        let o = 1;
+        for (let n = el; n && n.nodeType === 1; n = n.parentElement) {
+          const v = parseFloat(getComputedStyle(n).opacity);
+          o *= Number.isNaN(v) ? 1 : v;
+        }
+        return o;
+      };
+      const hidden = [];
+      for (const el of document.querySelectorAll('h1,h2,h3,p,a')) {
+        const text = (el.textContent || '').trim();
+        if (!text || el.closest('[aria-hidden="true"]')) continue;
+        const r = el.getBoundingClientRect();
+        if (r.width <= 0 || r.height <= 0) continue;
+        const vis = getComputedStyle(el).visibility;
+        if (vis === 'hidden' || vis === 'collapse' || effOpacity(el) < 0.05) {
+          hidden.push(`${el.tagName.toLowerCase()}: ${text.replace(/\s+/g, ' ').slice(0, 40)}`);
+        }
+      }
+      return { textLen: document.body.innerText.replace(/\s+/g, '').length, hidden };
+    });
+    // Reduced motion should leave a still screen: report how much it still changes 1.5 s later.
+    const before = await page.screenshot();
+    await page.waitForTimeout(1500);
+    const after = await page.screenshot();
+    result.reducedMotion = {
+      visibleTextChars: rm.textLen,
+      hiddenText: rm.hidden.length,
+      hiddenSamples: rm.hidden.slice(0, 5),
+      stillMovingDelta: Math.round(frameDelta(before, after) * 100) / 100,
+      ok: rm.textLen > 80 && rm.hidden.length === 0,
+    };
     await page.screenshot({ path: join(OUT, `${engine.name}-reduced-motion.png`) });
     await ctx.close();
   } catch (e) {
@@ -167,6 +202,42 @@ async function runEngine(engine) {
   await browser.close();
   if (result.consoleErrors.length || result.pageErrors.length) result.ok = false;
   return result;
+}
+
+// Tab walk, from juliobsz/skills jury/scripts/shoot.mjs keyboard() (MIT; ../NOTICE.md). Presses
+// Tab up to 30 times. A stop whose element, ::before/::after and first three children look the
+// same focused and blurred has no visible focus (a heuristic); focus on something at cumulative
+// opacity ≤ 0.1 or off screen is invisible; the same stop three times in a row is a trap.
+async function tabWalk(page, tabs = 30) {
+  const stops = [], noVisibleFocus = [], invisibleFocus = [];
+  let repeats = 0;
+  for (let i = 0; i < tabs; i++) {
+    await page.keyboard.press('Tab');
+    await page.waitForTimeout(250);
+    const stop = await page.evaluate(() => {
+      const el = document.activeElement;
+      if (!el || el === document.body) return null;
+      const style = (e, pseudo) => { const cs = getComputedStyle(e, pseudo); return [cs.outlineStyle, cs.outlineWidth, cs.outlineColor, cs.boxShadow, cs.backgroundColor, cs.color, cs.textDecorationLine, cs.borderColor, cs.opacity, cs.transform, cs.content].join('|'); };
+      window.__snap = () => [style(el), style(el, '::before'), style(el, '::after'), ...[...el.children].slice(0, 3).map((c) => style(c))].join('#');
+      window.__focused = el;
+      let alpha = 1;
+      for (let n = el; n; n = n.parentElement) alpha *= parseFloat(getComputedStyle(n).opacity);
+      const r = el.getBoundingClientRect();
+      return {
+        name: `${el.tagName.toLowerCase()} "${(el.innerText || el.getAttribute('aria-label') || el.getAttribute('href') || '').trim().replace(/\s+/g, ' ').slice(0, 40)}"`,
+        visible: alpha > 0.1 && r.width > 1 && r.height > 1 && r.bottom > 0 && r.top < innerHeight && r.right > 0 && r.left < innerWidth,
+        focused: window.__snap(),
+      };
+    });
+    if (!stop) { stops.push('(body: focus left the page)'); break; }
+    const blurred = await page.evaluate(async () => { window.__focused.blur(); await new Promise((r) => setTimeout(r, 300)); const s = window.__snap(); window.__focused.focus({ preventScroll: true }); return s; });
+    if (stops.length && stops[stops.length - 1] === stop.name) repeats++;
+    stops.push(stop.name);
+    if (!stop.visible) invisibleFocus.push(stop.name);
+    else if (blurred === stop.focused) noVisibleFocus.push(stop.name);
+    if (repeats >= 2) break;
+  }
+  return { stops: stops.length, skipLinkFirst: /skip|#main|#content/i.test(stops[0] || ''), noVisibleFocus, invisibleFocus, stuck: repeats >= 2 };
 }
 
 // Optional a11y pass — Chromium only (WCAG violations are engine-agnostic, so axe×3 is wasted time).
@@ -190,8 +261,11 @@ async function runA11y(AxeBuilder) {
       out.violations.push({ id: v.id, impact: v.impact, help: v.help, nodes: v.nodes.length });
     }
     await page.screenshot({ path: join(OUT, 'chromium-a11y.png') });
+    out.keyboard = await tabWalk(page);
     // Gate on serious/critical only; minor/moderate are reported but don't fail the run.
-    out.ok = !res.violations.some((v) => v.impact === 'serious' || v.impact === 'critical');
+    // A Tab stop with no visible change, focus on something invisible, or a trap fails too (WCAG 2.4.7, 2.1.2).
+    out.ok = !res.violations.some((v) => v.impact === 'serious' || v.impact === 'critical')
+      && !out.keyboard.noVisibleFocus.length && !out.keyboard.invisibleFocus.length && !out.keyboard.stuck;
   } catch (e) {
     out.ran = false; out.ok = true; out.error = String(e); // axe failure never fails the render verdict
   } finally {
@@ -223,6 +297,8 @@ const summary = {
     pageErrors: r.pageErrors,
     desktopScrollDelta: r.viewports.desktop?.maxDelta ?? null,
     reducedMotionOk: r.reducedMotion?.ok ?? null,
+    reducedMotionHiddenText: r.reducedMotion?.hiddenSamples ?? null,
+    reducedMotionStillMovingDelta: r.reducedMotion?.stillMovingDelta ?? null,
     launchError: r.launchError,
   })),
   anyMotionObserved: anyMotion,

@@ -1,0 +1,9 @@
+{
+  "name": "deck-scripts",
+  "private": true,
+  "type": "module",
+  "description": "deck skill CLI: check, shots, pdf, pptx, verify. Playwright resolves from the global npm root.",
+  "dependencies": {
+    "pptxgenjs": "4.0.1"
+  }
+}

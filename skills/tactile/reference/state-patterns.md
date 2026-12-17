@@ -126,7 +126,7 @@ Confirm completion without nagging. A brief inline checkmark, a toast, or a subt
 
 ## Modal-sheet grabber affordance
 
-Any bottom sheet or `presentation: 'modal'` screen needs the **grabber** — the small rounded bar at the top (the SK-126 "common mistakes" #5 tell). Without it, users don't know the sheet is dismissible by drag, so they hunt for a close button that isn't there. Spec: **~44pt wide × 5pt tall, ~999 radius**, centered, in a muted neutral token, ~8pt from the top edge.
+Any bottom sheet or `presentation: 'modal'` screen needs the **grabber** — the small rounded bar at the top (the "common mistakes" #5 tell in [design-principles.md](design-principles.md)). Without it, users don't know the sheet is dismissible by drag, so they hunt for a close button that isn't there. Spec: **~44pt wide × 5pt tall, ~999 radius**, centered, in a muted neutral token, ~8pt from the top edge.
 
 ```tsx
 <View style={styles.sheet}>
@@ -142,7 +142,26 @@ If using `@gorhom/bottom-sheet`, its default handle satisfies this; if you build
 - **Pull-to-refresh**: use the platform `RefreshControl` (FlatList/FlashList `refreshControl` prop) so the gesture and spinner feel native — don't hand-roll a custom drag. Tint it to the brand accent.
 - **Infinite scroll** needs an honest **end state**. A list that silently stops looks broken. When more data is loading, show a small inline footer spinner; when the list is exhausted, show a quiet "You're all caught up" / "End of results" footer so the user knows there's nothing more — not an eternal spinner. And design the **load-more failure** too: a footer "Couldn't load more — tap to retry," not a frozen list.
 
+## Time-based state: store the deadline, not the countdown
+
+v10.22; the timer state machine of InlitX/GymMane (GPL-3.0, idea only). A fasting window, a rest timer and a booking hold are all the same problem: the app is backgrounded, killed or the phone sleeps, and a decremented counter is wrong when it comes back.
+
+- **State is a deadline.** Persist `endsAt` (epoch ms) and nothing else. Every render derives `remaining = endsAt - Date.now()`. A 1 s interval only triggers re-renders; it never counts.
+- **Pause and resume.** Pause stores `frozenMs = endsAt - now`, clears `endsAt` and cancels the scheduled notification. Resume sets `endsAt = now + frozenMs` and reschedules.
+- **Reconcile on foreground.** On `AppState` change to `active`, recompute from `endsAt`; if it has passed while away, run the "finished" transition once (it is idempotent: check a `finishedAt` flag).
+- **Let the OS keep time while the app sleeps.** Schedule the "time's up" notification at `endsAt` with expo-notifications' `DATE` trigger (`trigger: { type: SchedulableTriggerInputTypes.DATE, date: endsAt }`). On Android, a time-critical alarm uses `delivery: 'alarmClock'` and needs the exact-alarm permission from Android 12 (`SCHEDULE_EXACT_ALARM`, or `USE_EXACT_ALARM` for alarm-style apps); without it delivery is approximate (Expo notifications docs, checked 2026-10-21).
+- **Persist before you schedule** (AsyncStorage / SQLite), so a kill between the two never leaves a notification for a timer the app forgot.
+
+## Live-session screens
+
+v10.22; from Chuloo/mural's live voice session (MIT) and GymMane's live workout (idea only). For anything that runs while the user isn't touching the screen: a workout, a call, a recording, navigation.
+
+- **One sheet holds every decision** (limit reached, continue, start new). Dismissing the sheet keeps the session; the primary control reopens the pending choice. Problems open that sheet, never a scrolling status line on the canvas.
+- **Android foreground service:** an ongoing, silent, low-importance notification with an **End** action; the session ends when the task is swiped away; any wake lock is bounded (session maximum + 5 min), with one owner at a time.
+- **After it ends,** return to the resting screen after a short beat (Mural uses 15 s) with an explicit "New session" button.
+- **Continuous motion** pauses when the app leaves the foreground and honours the system's reduce-motion and animation-scale settings.
+
 ---
 
 **State checklist before presenting any screen:**
-first-run · empty (first-run vs filtered) · loading (skeleton or spinner, chosen deliberately) · error (inline vs full-screen, with retry) · offline · success · sheet grabber present · list end / load-more states · auth-gate (if any: visible non-biometric fallback). Every one has **real copy** (AR-T31) and feels intentional, not defaulted.
+first-run · empty (first-run vs filtered) · loading (skeleton or spinner, chosen deliberately) · error (inline vs full-screen, with retry) · offline · success · sheet grabber present · list end / load-more states · auth-gate (if any: visible non-biometric fallback) · timers (if any: deadline-based, survive a kill). Every one has **real copy** (AR-T31) and feels intentional, not defaulted.

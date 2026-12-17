@@ -6,7 +6,7 @@ The mobile color system — semantic tokens over raw hex, the MD3 role model, st
 
 `palette.primary` always; `#34c759` never (`AR-T05`). The moment a screen file holds an inline color, dark mode is dead and the design system drifts — that color won't flip with the theme, and the next screen will pick a slightly different green.
 
-The rule: **the only files that contain hex are the token definition files** (`theme/`, `palette/`, `tokens/`, `colors/`). Everything downstream references tokens. If you need a color you don't have, the bug is the missing token — add it, don't inline it. `AR-T05` greps for `#rgb`/`#rrggbb`/`#rrggbbaa` (and native `0xFF…` / `Color(red:)` literals) *outside* those definition files; CHECKLIST.md item 8 is the review version.
+The rule: **the only files that contain hex are the token definition files** (`theme/`, `palette/`, `tokens/`, `colors/`). Everything downstream references tokens. If you need a color you don't have, the bug is the missing token — add it, don't inline it. `AR-T05` greps for `#rgb`/`#rrggbb`/`#rrggbbaa` (and native `0xFF…` / `Color(red:)` literals) *outside* those definition files; review-checklist.md item 8 is the review version.
 
 ## The MD3 role system as the mental model
 
@@ -65,9 +65,22 @@ export type Palette = typeof light;
 
 Screen code touches `c.primary`, `c.onSurfaceVariant`, never the hex. Dark mode is then a one-line swap of which object `c` points at.
 
+## `outline` is load-bearing; `outlineVariant` is decorative — measured, not assumed
+
+Two independently-authored MD3 palettes, measured with `scripts/check-contrast.mjs` on 2026-08-13 — this skill's own `starter-tokens.ts` and a shipped app's hand-tuned theme — agree to within 0.3:1 on both roles, in both registers:
+
+| Token vs `surface` | starter-tokens (light / dark) | shipped app (light / dark) |
+|---|---|---|
+| `outline` | 4.24 / 4.57 | 4.26 / 3.82 |
+| `outlineVariant` | 1.52 / 1.80 | 1.62 / 1.82 |
+
+`outline` clears the 3:1 non-text floor everywhere. `outlineVariant` misses it everywhere, by a wide margin, in palettes that share no author. That is not two mistakes — it is what the role is *for*.
+
+**So: any boundary a user must perceive — a focused field, a selected card, a control edge, a divider that carries meaning — takes `outline`. `outlineVariant` is for separation you would not miss if it vanished.** Reaching for the variant to "soften" a real boundary produces a hairline nobody can see, and the gate will report it (advisory, since WCAG 1.4.11 covers only information *required* to identify a component — a decorative separator is out of scope).
+
 ## Status colors via the container pair
 
-Never paint a status using the *raw* role as a fill. A chip background in raw `error` red is loud, fails contrast against its own text, and reads as an alarm where you meant an annotation. Use the **`*Container` background + `on*Container` text** pair (`AR-T07`, CHECKLIST.md item 9):
+Never paint a status using the *raw* role as a fill. A chip background in raw `error` red is loud, fails contrast against its own text, and reads as an alarm where you meant an annotation. Use the **`*Container` background + `on*Container` text** pair (`AR-T07`, review-checklist.md item 9):
 
 ```tsx
 // WRONG — raw status color as a fill
@@ -97,7 +110,7 @@ You don't ship OKLCH at runtime — RN style takes hex/rgb. Use an OKLCH picker 
 
 ## No pure black or white
 
-`#000` on `#fff` is too high-contrast — it vibrates, reads harsh, and looks cheap (`AR-T06`, CHECKLIST.md). Use a tinted near-black on a tinted near-white: `#1a1c1a` on `#f9faf7` for a green app, shifted per brand hue. This is both the calmer look *and* the neutral-tinting rule applied to the two most-used colors on every screen. `AR-T06` greps `#000`/`#fff`/`'black'`/`'white'` used as surface or ink.
+`#000` on `#fff` is too high-contrast — it vibrates, reads harsh, and looks cheap (`AR-T06`, review-checklist.md). Use a tinted near-black on a tinted near-white: `#1a1c1a` on `#f9faf7` for a green app, shifted per brand hue. This is both the calmer look *and* the neutral-tinting rule applied to the two most-used colors on every screen. `AR-T06` greps `#000`/`#fff`/`'black'`/`'white'` used as surface or ink.
 
 ## No gray text on colored backgrounds
 
@@ -128,7 +141,7 @@ The fix is a *deliberate* palette derived from the brand's three words (the same
 Theme is **derived from audience and context**, not picked from a default. Ask: when is this opened, by whom, in what light?
 
 - Meditation/sleep app, used in bed → **dark**.
-- Fasting tracker, glanced at on a sunny walk → **light**.
+- Step counter, glanced at on a sunny walk → **light**.
 - Trading app, fast focused sessions → **dark**.
 - Kids' chore app → **light**.
 
@@ -140,7 +153,7 @@ Verify every text/background pair:
 - **Body text: ≥ 4.5:1.**
 - **Large text (≥ 18pt, or ≥ 14pt bold): ≥ 3:1.**
 
-This is WCAG AA and CHECKLIST.md item 10. How to verify:
+This is WCAG AA and review-checklist.md item 10. How to verify:
 - Check each token *pair* you actually mount: `onSurface` on `surface`, `onSurfaceVariant` on `surfaceVariant`, `onPrimary` on `primary`, every `on*Container` on its `*Container` — **in both themes**. The role system makes this tractable: there's a finite set of legal pairs.
 - Use the WebAIM contrast checker, the Material Theme Builder (reports tonal contrast), or VS Code's color hover. Dark mode is where pairs silently fail — `onSurfaceVariant` on `surfaceVariant` is the usual culprit.
 - The lowest-contrast text you can ship is a *label* on a *variant* surface — check that pair first; if it passes, the rest usually do.
@@ -149,4 +162,4 @@ This is WCAG AA and CHECKLIST.md item 10. How to verify:
 
 - [mobile-typography.md](mobile-typography.md) — weight + color is the hierarchy engine; color is half of it (`AR-T14`–`AR-T19`).
 - [mobile-spacing.md](mobile-spacing.md) — tokens for space mirror tokens for color (`AR-T10`–`AR-T13`).
-- **mobile-app-design (SK-126)** `CHECKLIST.md` items 8–10 (color) — the review-time version of `AR-T05`–`AR-T09`.
+- [review-checklist.md](review-checklist.md) items 8–10 (color) — the review-time version of `AR-T05`–`AR-T09`.

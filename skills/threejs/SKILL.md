@@ -1,23 +1,25 @@
 ---
 name: threejs
-description: Three.js 3D graphics in Next.js 16 + React 19 — React Three Fiber (R3F) + Drei. Verified-working SSR-safe install pattern (dynamic + ssr:false + 'use client'), current versions (three 0.185, R3F 9.6, drei 10.7), and copy-pasteable scene/camera/loader/scroll examples.
+description: Three.js 3D graphics in Next.js 16 + React 19 — React Three Fiber (R3F) + Drei. Verified-working SSR-safe install pattern (dynamic + ssr:false + 'use client'), current versions (three 0.187, R3F 9.8, drei 10.7), and copy-pasteable scene/camera/loader/scroll examples. Also raw / imperative Three.js outside React (vanilla `import * as THREE`) — scene and renderer setup, geometries, materials, lighting, textures, the animation loop, GLTF loaders, custom GLSL shaders (ShaderMaterial), EffectComposer post-processing, raycasting — see reference/imperative.md.
 version: 3.0.0
 license: MIT
 ---
 
 # Three.js for Next.js 16 (React 19)
 
+**Which lane:** a React / Next.js app → React Three Fiber, this file. Hand-written WebGL or GLSL outside React (a plain HTML page, a vanilla bundle), or the primitives Drei wraps → [reference/imperative.md](reference/imperative.md) and the topic files it indexes. Do not hand-roll a render loop in a Next.js app when R3F will do it.
+
 The default and recommended 3D stack for the user's primary stack: **React Three Fiber (R3F) + Drei** running inside Next.js 16. R3F is Three.js rendered through React's reconciler — zero runtime overhead, every R3F primitive maps 1:1 to a `THREE.*` object.
 
-## Version pairing (verified 2026-07-04 via `npm view`)
+## Version pairing (verified 2026-11-14 via `npm view`)
 
 | Package | Version | Notes |
 |---|---|---|
-| `three` | `^0.185` | r185 series, latest stable |
-| `@react-three/fiber` | `^9.6` | **v9 requires React 19** (Next 16 default). v8 was the React 18 line. |
-| `@react-three/drei` | `^10.7` | 200+ helpers; `OrbitControls`, `Environment`, `useGLTF`, `Float`, `MeshTransmissionMaterial`, etc. |
+| `three` | `^0.187` | r187, latest stable (0.187.0, 2026-10-30; a `^0.186` range excludes it). R3F 9.8 and postprocessing 6.39 peers accept it. r186 removed `PCFSoftShadowMap`; r183 deprecated `THREE.Clock` (use `THREE.Timer`) |
+| `@react-three/fiber` | `^9.8` | **v9 requires React 19**; 9.8.2 peers `react >=19 <19.4` (React 19.3 OK). v8 was the React 18 line. |
+| `@react-three/drei` | `^10.7` | 200+ helpers; `OrbitControls`, `Environment`, `useGLTF`, `Float`, `MeshTransmissionMaterial`, etc. (10.7.9) |
 
-> **R3F v10 is alpha-only** (WebGPU-first: `state.gl` → `state.renderer`, new scheduler, TSL built-ins; Drei 11 alpha alongside). Stay on the 9.6.x line for production until v10 ships stable.
+> **R3F v10 is alpha-only** (WebGPU-first: `state.gl` → `state.renderer`, new scheduler, TSL built-ins; Drei 11 alpha alongside). Stay on the 9.8.x line for production until v10 ships stable.
 
 Optional:
 | `@react-three/postprocessing` | latest | EffectComposer / Bloom / DOF wrappers for R3F |
@@ -35,7 +37,7 @@ npm install -D @types/three
 WebGL needs `window` / `document`. Next.js by default renders pages on the server, where neither exists. Two non-negotiable rules:
 
 1. **The component that mounts `<Canvas>` must be a Client Component.** Add `'use client'` at the top.
-2. **Import that component into your page via `next/dynamic` with `ssr: false`.** Otherwise Next still tries to render the tree on the server during streaming.
+2. **Load that component via `next/dynamic` with `ssr: false`, from a Client Component.** Otherwise Next still tries to render the tree on the server during streaming. A page is a Server Component by default, and Next.js rejects `ssr: false` there at build time, so the dynamic import lives in a small `'use client'` loader.
 
 If you skip rule 2, you get `ReferenceError: window is not defined` (or `document is not defined`, or `WebGLRenderer not supported`) at build time. That's the "didn't actually work" trap.
 
@@ -85,9 +87,11 @@ export default function Scene() {
 }
 ```
 
-**`app/page.tsx`** — server page that loads it client-only:
+**`components/SceneLoader.tsx`** — the Client Component that owns the `ssr: false` import:
 
 ```tsx
+'use client';
+
 import dynamic from 'next/dynamic';
 
 const Scene = dynamic(() => import('@/components/Scene'), {
@@ -95,10 +99,20 @@ const Scene = dynamic(() => import('@/components/Scene'), {
   loading: () => <div className="h-screen grid place-items-center">Loading 3D…</div>,
 });
 
+export default function SceneLoader() {
+  return <Scene />;
+}
+```
+
+**`app/page.tsx`** — the server page renders the loader:
+
+```tsx
+import SceneLoader from '@/components/SceneLoader';
+
 export default function Page() {
   return (
     <main className="h-screen">
-      <Scene />
+      <SceneLoader />
     </main>
   );
 }
@@ -159,6 +173,14 @@ Place `.glb` files in `public/models/`. Use Draco-compressed glb when the asset 
 npx gltfjsx public/models/scene.glb --transform   # produces TypeScript component + Draco-compressed glb
 ```
 
+Shrink every model before it ships (the dioramas pipeline: dedup, weld, WebP textures, quantize, meshopt; a 25 MB raw model lands at 3–8 MB):
+
+```bash
+npx @gltf-transform/cli optimize in.glb out.glb --compress meshopt --texture-compress webp --texture-size 2048
+```
+
+drei's `useGLTF` already sets the meshopt decoder. **Budget for a 4 GB card** (half of dioramas' RTX 4090 figures): 30k–125k triangles per hero model, at most 0.8M triangles on screen, at most 22 MB of downloads per page. Free models: dioramas' 65 GLBs (CC BY 4.0, credit "Dioramas (github.com/blendi-remade/dioramas)"), or CC0 from Poly Haven, Kenney and Quaternius; its paid fal.ai generation step is not needed.
+
 ## Scroll-driven scene (drei `ScrollControls`)
 
 ```tsx
@@ -209,7 +231,7 @@ export default function Scene() {
 <Canvas
   dpr={[1, 2]}              // cap pixel ratio at 2 — phones with DPR 3+ tank perf otherwise
   frameloop="demand"        // re-render only when state changes (huge win for static-ish scenes)
-  shadows                   // enable only if you actually use shadows
+  shadows="percentage"      // only if you use shadows; bare `shadows` asks for PCFSoftShadowMap, which r186 removed (console warning)
   gl={{
     antialias: true,
     powerPreference: 'high-performance',
@@ -220,11 +242,34 @@ export default function Scene() {
 
 For scenes that idle (e.g. only animate on hover): `frameloop="demand"` + `invalidate()` from `useThree()` to request a frame.
 
+## Cinematic post stack (dioramas recipe, R3F)
+
+Tone mapping moves into post, after the HDR bloom (`flat` turns the renderer's off); SMAA replaces MSAA. The vanilla version, the volumetric beams, the planar reflections and the reasons for the order are in [reference/threejs-cinematic.md](reference/threejs-cinematic.md). Install `@react-three/postprocessing postprocessing` (the first brings `n8ao`).
+
+```tsx
+import { EffectComposer, N8AO, Bloom, ToneMapping, Vignette, Noise, SMAA } from '@react-three/postprocessing';
+import { ToneMappingMode, BlendFunction } from 'postprocessing';
+
+<Canvas flat dpr={[1, 1.5]} gl={{ antialias: false, stencil: false }}>
+  {/* scene */}
+  <EffectComposer multisampling={0}>
+    <N8AO halfRes aoRadius={1.2} intensity={2.2} aoSamples={16} denoiseSamples={8} denoiseRadius={12} />
+    <Bloom mipmapBlur luminanceThreshold={0.85} luminanceSmoothing={0.3} radius={0.72} levels={8} intensity={0.9} />
+    <ToneMapping mode={ToneMappingMode.AGX} />
+    <Vignette offset={0.3} darkness={0.62} />
+    <Noise premultiply={false} blendFunction={BlendFunction.OVERLAY} opacity={0.06} />
+    <SMAA />
+  </EffectComposer>
+</Canvas>
+```
+
+**Compile before the reveal:** keep the loader up until `await gl.compileAsync(scene, camera)` (from `useThree()`) resolves, so the first visible frame does not stall on shader compiles. Glass (`MeshTransmissionMaterial`, `transmission`) over this stack needs a `scene.background`, or it renders as a white void.
+
 ## Common bugs and their fixes
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| `ReferenceError: window is not defined` at build | Importing Scene directly into a Server Component | Use `dynamic(() => import('@/...'), { ssr: false })` |
+| `ReferenceError: window is not defined` at build | Importing Scene directly into a Server Component | Use `dynamic(() => import('@/...'), { ssr: false })` inside a `'use client'` loader |
 | `Cannot read properties of undefined (reading 'ReactCurrentOwner')` | R3F v8 on React 19 (or v9 on React 18) | Bump to `@react-three/fiber@9` for React 19 |
 | Black canvas on prod, fine in dev | `process.env.NODE_ENV` gating accidentally hides `<Canvas>` | Remove gating; R3F is dev/prod safe |
 | Drei component import fails with "is not exported" | Old drei + new R3F mismatch | `npm install @react-three/drei@latest @react-three/fiber@latest` together |
@@ -256,7 +301,7 @@ R3F's default style is `position: relative; width: 100%; height: 100%`. If the p
 
 ## Drop-in: animated gradient backdrop (shadergradient)
 
-For an animated gradient hero that is R3F under the hood but needs zero scene-building, use `@shadergradient/react` (v2.4.20, MIT). It follows the SAME SSR rules as above — `'use client'` + `dynamic(() => import(...), { ssr: false })` — and pulls in `three` + `three-stdlib` + `camera-controls` alongside R3F. The full recipe, the lighter zero-dependency `@paper-design/shaders-react` (`MeshGradient`/`LiquidMetal`) alternative, and the decision-gate for *when* a gradient hero actually earns its place live in impeccable's [signature-effects reference](../impeccable/reference/signature-effects.md).
+For an animated gradient hero that is R3F under the hood but needs zero scene-building, use `@shadergradient/react` (v2.4.20, MIT). It follows the SAME SSR rules as above — `'use client'` + `dynamic(() => import(...), { ssr: false })` — and declares no dependencies of its own, so `three` and `@react-three/fiber` must already be installed in the app. The full recipe, the lighter zero-dependency `@paper-design/shaders-react` (`MeshGradient`/`LiquidMetal`) alternative, and the decision-gate for *when* a gradient hero actually earns its place live in impeccable's [signature-effects reference](../impeccable/reference/signature-effects.md).
 
 ## When NOT to use Three.js/R3F
 
@@ -270,5 +315,5 @@ For an animated gradient hero that is R3F under the hood but needs zero scene-bu
 - [React Three Fiber docs](https://r3f.docs.pmnd.rs/)
 - [@react-three/drei docs](https://drei.docs.pmnd.rs/)
 - [Three.js manual](https://threejs.org/manual/)
-- [Three.js releases (r184 latest)](https://github.com/mrdoob/three.js/releases)
+- [Three.js releases (r187 latest as of 2026-11-14)](https://github.com/mrdoob/three.js/releases)
 - [Next.js + R3F starter (`pmndrs/react-three-next`)](https://github.com/pmndrs/react-three-next)

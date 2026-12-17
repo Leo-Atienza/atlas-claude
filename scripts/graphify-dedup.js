@@ -34,8 +34,7 @@
 const fs = require('fs');
 const path = require('path');
 
-const HOME = process.env.HOME || process.env.USERPROFILE;
-const VAULT = process.env.ATLAS_VAULT || path.join(HOME, 'Documents', 'Wiki', 'wiki');
+const VAULT = require('../hooks/lib/paths').vaultRoot(); // ATLAS_VAULT honoured (F25)
 const GRAPH = process.argv.find((a) => a.endsWith('.json') && !a.startsWith('--')) ||
   path.join(VAULT, 'graphify-out', 'graph.json');
 

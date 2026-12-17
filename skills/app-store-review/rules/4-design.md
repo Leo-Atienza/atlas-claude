@@ -345,6 +345,19 @@ const LoginScreen = () => {
 - [ ] Provide all material purchase information PRIOR to sale
 - [ ] Use Apple Pay branding and UI correctly
 
+**ATLAS addition (v10.22): what "branding and UI correctly" means in code.** Re-expressed from Apple's HIG Apple Pay page (checked 2026-10-21); the detector list idea came from dickwu/apple-design-skill (no license, idea only).
+- [ ] The button is the system one: `PKPaymentButton` (UIKit), `PayWithApplePayButton` (SwiftUI), `<apple-pay-button>` (web), or a wrapper of it such as Stripe's `PlatformPayButton` in React Native. HIG: "Don't create custom Apple Pay button designs or try to replicate the Apple-provided ones." A custom button may start checkout only if it shows neither "Apple Pay" nor the logo.
+- [ ] The button is never hidden or shown as unavailable (greyed out while shipping or options are still unset). HIG: "Don't hide an Apple Pay button or make it appear unavailable."
+- [ ] "Apple Pay" is never translated, and the Apple Pay mark is Apple's artwork with no change except height (no radius, shadow, filter, rotation), with clear space of 1/10 of its height. The mark is not a button.
+- [ ] Minimum button size and margins are kept.
+
+```
+# Detectors (rg from the app root): the Apple glyph U+F8FF in copy, icon-library or homemade Apple Pay marks, and a hand-built button labelled "Apple Pay"
+rg -n $'' --glob '!node_modules'
+rg -n -i 'fa-apple-pay|faCcApplePay|siApplepay|apple[_-]?pay\.(png|svg|jpe?g|webp)' --glob '!node_modules'
+rg -n -i -U '<(Pressable|TouchableOpacity|Button|button)[^>]*>[^<]{0,40}Apple Pay' --glob '!node_modules'
+```
+
 **Recurring payments must disclose:**
 - [ ] Length of renewal term and auto-continuation
 - [ ] What's provided each period

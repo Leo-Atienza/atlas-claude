@@ -107,7 +107,11 @@ function main() {
     tasks: best.tasks.map(mapTask),
   };
   fs.mkdirSync(CACHE_DIR, { recursive: true });
-  fs.writeFileSync(CACHE_FILE, JSON.stringify(out, null, 2) + '\n');
+  // Atomic: write beside, then rename — a reader in another session's start
+  // (drift-proposer, /observe) sees the old or the new file, never a torn one ([10.15.5]).
+  const tmp = `${CACHE_FILE}.${process.pid}.tmp`;
+  fs.writeFileSync(tmp, JSON.stringify(out, null, 2) + '\n');
+  fs.renameSync(tmp, CACHE_FILE);
 }
 
 try { main(); } catch { /* fail-open: never block session start */ }

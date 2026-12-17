@@ -74,6 +74,7 @@ Load detailed guidance based on context:
 | Extensions | `references/extensions.md` | PostGIS, pg_trgm, pgvector, uuid-ossp, pg_stat_statements |
 | Replication | `references/replication.md` | Streaming replication, logical replication, failover |
 | Maintenance | `references/maintenance.md` | VACUUM, ANALYZE, pg_stat views, monitoring, bloat |
+| Security & concurrency | `references/security-and-concurrency.md` | RLS policies, app roles and grants, row locks, deadlocks, job queues, advisory locks, timeouts, keyset pagination, upsert, FK indexes |
 
 ## Common Patterns
 

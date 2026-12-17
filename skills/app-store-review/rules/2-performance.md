@@ -99,9 +99,11 @@ All metadata must accurately reflect core app experience and remain up-to-date.
 
 ### 2.3.1 Hidden/Undocumented Features and Misleading Marketing
 
+> Since the October 16, 2026 update, hidden, dormant or undocumented features are their own guideline, **2.5.19** (formerly part of 2.3.1): cite 2.5.19 in findings. Hiding a feature in the binary, for example by obfuscation, is grounds for removal of the app and termination of the developer account. Also new: **2.3.14** (creative assets, below).
+
 #### 2.3.1(a) Feature Disclosure
 
-- [ ] Do NOT include hidden, dormant, or undocumented features
+- [ ] Do NOT include hidden, dormant, or undocumented features (2.5.19)
 - [ ] App functionality must be clear to end users and App Review
 - [ ] All new features must be described with specificity in Notes for Review
 - [ ] Generic descriptions will be REJECTED
@@ -115,6 +117,16 @@ All metadata must accurately reflect core app experience and remain up-to-date.
 #### 2.3.1(b) Egregious Behavior
 
 Egregious or repeated behavior results in removal from Apple Developer Program.
+
+### 2.3.14 Creative Assets (new, October 16, 2026)
+
+Creative assets are the non-screenshot images used on the product page header and in search results.
+
+- [ ] They relate to the app's content, functionality or overall brand
+- [ ] They follow the standard metadata rules and suit all audiences
+- [ ] No references to other apps meant to mislead
+- [ ] No unverifiable product claims
+- [ ] No specific or discounted prices
 
 ### 2.3.2 In-App Purchase Disclosure
 

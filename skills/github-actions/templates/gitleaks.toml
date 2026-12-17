@@ -1,0 +1,17 @@
+# gitleaks config for templates/leak-scan.yml. Copy to .github/gitleaks.toml.
+# Shape from Chuloo/mural .github/gitleaks.toml @ 607c3bbc28f2 (MIT); see ../NOTICE.md.
+# Start with the default rules and add an allowlist only for a reviewed false positive,
+# scoped by path AND exact value, with a description that says who reviewed what.
+[extend]
+useDefault = true
+
+# Example (uncomment and edit): a test fixture's fake key, reviewed, not a credential.
+# [[rules]]
+# id = "generic-api-key"
+#
+# [[rules.allowlists]]
+# description = "Reviewed 2026-10-21: fixture value in the parser test; not a credential."
+# condition = "AND"
+# paths = ['''^tests/fixtures/sample-config\.json$''']
+# regexTarget = "secret"
+# regexes = ['''^test_0000000000000000$''']

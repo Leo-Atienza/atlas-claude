@@ -4,14 +4,22 @@
  * ======================================================================
  * Embeds (via local Ollama, embeddinggemma:300m by default — already on disk,
  * revived from the retired v8.0.0 Living Memory stack) a compact text per:
- *   - vault page:    title + summary + keywords + H2 headings  (≤512 chars)
+ *   - vault page:    title + summary + keywords + H2 headings  (≤1500 chars)
  *   - graphify node: its label (deduped by canonKey)
+ *   - engineering/*.md section: heading + text (≤1500 chars), one per "## "
+ *     KNOWLEDGE entry (v10.20, harvest #27: errors.md is ~200 KB, so its page
+ *     text only ever reached the first headings)
  * into cache/recall-embeddings.json, which recall.js cosine-ranks at query
- * time (230-ish dot products — sub-millisecond).
+ * time (a few hundred dot products — sub-millisecond).
+ *
+ * Pages and labels live in cache.entries; sections live in cache.sections, so
+ * the page-level readers (auto-link, dream-consolidate, the canary scripts)
+ * see exactly what they saw before.
  *
  * INCREMENTAL: entries are keyed by vault-relative path (pages) or
- * node:<canonKey> (labels) and stamped with the source mtime — only changed
- * sources re-embed. A no-change rerun embeds nothing and exits fast.
+ * node:<canonKey> (labels) and stamped with the source mtime; sections are
+ * keyed path#heading and stamped with a hash of their text, so an append to
+ * errors.md re-embeds only the new entry. A no-change rerun embeds nothing.
  *
  * Refresh cadence: weekly via the weekly-graph-sync scheduled task (ordered
  * right after graph.json regeneration) + on demand. Deliberately NOT run at
@@ -26,8 +34,10 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
+const crypto = require('crypto');
 const { canonKey } = require('../hooks/lib/slug');
 const { ollamaEmbed, isBreakerOpen, MODELS, OLLAMA_BASE } = require('../hooks/lib/ollama');
+const { SECTIONED, splitSections } = require('../hooks/lib/md-sections');
 
 const HOME = os.homedir();
 const WIKI = path.join(HOME, 'Documents', 'Wiki', 'wiki');
@@ -49,6 +59,7 @@ const ROUND = 1e5; // 5 decimal places
 
 function collectCorpus() {
   const items = []; // { key, target, display, text, mtime }
+  const sections = []; // { key, target, display, section, date, text, hash }
 
   const walk = (dir, rel, depth) => {
     if (depth > 3) return;
@@ -68,6 +79,7 @@ function collectCorpus() {
           const st = fs.statSync(full);
           const text = pageText(full, r);
           if (text) items.push({ key: r, target: r, display: `[[${r}]]`, text, mtime: Math.round(st.mtimeMs) });
+          if (SECTIONED.test(r)) sections.push(...sectionItems(full, r));
         } catch {
           /* unreadable page — skip */
         }
@@ -75,6 +87,38 @@ function collectCorpus() {
     }
   };
   for (const ns of NAMESPACES) walk(path.join(WIKI, ns), ns, 0);
+
+  // Harness memory of every project (v10.43, audit #36): small lesson files no recall tier read.
+  // Key, target and display are the path recall.js uses for its lexical hit, so the two merge.
+  const projectsDir = path.join(HOME, '.claude', 'projects');
+  let projects = [];
+  try {
+    projects = fs.readdirSync(projectsDir);
+  } catch {
+    /* no harness memory — vault only */
+  }
+  for (const proj of projects) {
+    let files = [];
+    try {
+      files = fs.readdirSync(path.join(projectsDir, proj, 'memory'));
+    } catch {
+      continue; // project without a memory folder
+    }
+    for (const f of files) {
+      if (!f.endsWith('.md') || f === 'MEMORY.md') continue;
+      const full = path.join(projectsDir, proj, 'memory', f);
+      try {
+        const raw = fs.readFileSync(full, 'utf8').replace(/\r\n?/g, '\n');
+        const fm = raw.match(/^---\n([\s\S]*?)\n---/);
+        const description = fm ? (fm[1].match(/^description:\s*(.+)$/m) || [])[1] || '' : '';
+        const text = `${path.basename(f, '.md')} ${description} ${fm ? raw.slice(fm[0].length) : raw}`.replace(/\s+/g, ' ').trim().slice(0, TEXT_CAP);
+        const key = `~/.claude/projects/${proj}/memory/${f}`;
+        if (text) items.push({ key, target: key, display: key, text, mtime: Math.round(fs.statSync(full).mtimeMs) });
+      } catch {
+        /* unreadable file — skip */
+      }
+    }
+  }
 
   // graphify node labels, deduped by canonKey (post-dedup graph still carries
   // near-duplicate labels from chunked extraction).
@@ -98,11 +142,27 @@ function collectCorpus() {
   } catch {
     /* graph absent — vault-only index */
   }
-  return items;
+  return { items, sections };
+}
+
+function sectionItems(full, rel) {
+  const raw = fs.readFileSync(full, 'utf8').replace(/\r\n?/g, '\n');
+  const fm = raw.match(/^---\n[\s\S]*?\n---/);
+  const out = [];
+  const seen = new Set();
+  for (const s of splitSections(fm ? raw.slice(fm[0].length) : raw)) {
+    let key = `${rel}#${s.heading}`;
+    if (seen.has(key)) key += ` (line ${s.start + 1})`;
+    seen.add(key);
+    const text = s.text.replace(/\s+/g, ' ').trim().slice(0, TEXT_CAP);
+    const hash = crypto.createHash('sha1').update(text).digest('hex').slice(0, 16);
+    out.push({ key, target: rel, display: `[[${rel}#${s.heading}]]`, section: s.heading, date: s.date, text, hash });
+  }
+  return out;
 }
 
 function pageText(full, rel) {
-  const raw = fs.readFileSync(full, 'utf8');
+  const raw = fs.readFileSync(full, 'utf8').replace(/\r\n?/g, '\n');
   const fm = raw.match(/^---\n([\s\S]*?)\n---/);
   const fmText = fm ? fm[1] : '';
   const title = (fmText.match(/^title:\s*(.+)$/m) || [])[1] || path.basename(rel, '.md');
@@ -132,23 +192,28 @@ async function main() {
   }
   const dims = probe[0].length;
 
-  const corpus = collectCorpus();
-  let cache = { model: MODELS.embed, dims, built_at: null, entries: {} };
+  const { items, sections } = collectCorpus();
+  let cache = { model: MODELS.embed, dims, built_at: null, entries: {}, sections: {} };
   try {
     const old = JSON.parse(fs.readFileSync(CACHE_FILE, 'utf8'));
-    if (old.model === MODELS.embed && old.dims === dims) cache.entries = old.entries || {};
+    if (old.model === MODELS.embed && old.dims === dims) {
+      cache.entries = old.entries || {};
+      cache.sections = old.sections || {};
+    }
   } catch {
     /* cold build */
   }
 
-  const fresh = {};
+  // Each item records which map it belongs to; a page is unchanged when its mtime is,
+  // a section when the hash of its text is.
+  const fresh = { entries: {}, sections: {} };
   const toEmbed = [];
-  for (const item of corpus) {
-    const old = cache.entries[item.key];
-    if (old && old.mtime === item.mtime && Array.isArray(old.vec)) {
-      fresh[item.key] = { ...old, target: item.target, display: item.display };
-    } else {
-      toEmbed.push(item);
+  for (const [map, list] of [['entries', items], ['sections', sections]]) {
+    for (const item of list) {
+      const old = cache[map][item.key];
+      const same = old && Array.isArray(old.vec) && (item.hash ? old.hash === item.hash : old.mtime === item.mtime);
+      if (same) fresh[map][item.key] = { ...old, ...entryMeta(item) };
+      else toEmbed.push({ ...item, map });
     }
   }
 
@@ -163,8 +228,8 @@ async function main() {
       // cache, contradicting the "old cache intact" contract in the header.
       let carried = 0;
       for (const item of toEmbed.slice(i)) {
-        if (cache.entries && cache.entries[item.key]) {
-          fresh[item.key] = cache.entries[item.key];
+        if (cache[item.map][item.key]) {
+          fresh[item.map][item.key] = cache[item.map][item.key];
           carried++;
         }
       }
@@ -172,27 +237,32 @@ async function main() {
       break;
     }
     batch.forEach((item, j) => {
-      fresh[item.key] = {
-        target: item.target,
-        display: item.display,
-        mtime: item.mtime,
-        vec: vecs[j].map((v) => Math.round(v * ROUND) / ROUND),
-      };
+      fresh[item.map][item.key] = { ...entryMeta(item), vec: vecs[j].map((v) => Math.round(v * ROUND) / ROUND) };
       embedded++;
     });
   }
 
-  cache.entries = fresh;
+  cache.entries = fresh.entries;
+  cache.sections = fresh.sections;
   cache.built_at = new Date().toISOString();
   const tmp = CACHE_FILE + '.tmp';
   fs.writeFileSync(tmp, JSON.stringify(cache));
   fs.renameSync(tmp, CACHE_FILE);
 
   const bytes = fs.statSync(CACHE_FILE).size;
+  const total = Object.keys(fresh.entries).length + Object.keys(fresh.sections).length;
   console.log(
-    `embed index: ${Object.keys(fresh).length} entries (${embedded} embedded, ` +
-      `${Object.keys(fresh).length - embedded} unchanged), model ${MODELS.embed}, ${dims}d, ${(bytes / 1024).toFixed(0)}KB.`
+    `embed index: ${Object.keys(fresh.entries).length} entries + ${Object.keys(fresh.sections).length} sections (${embedded} embedded, ` +
+      `${total - embedded} unchanged), model ${MODELS.embed}, ${dims}d, ${(bytes / 1024).toFixed(0)}KB.`
   );
+}
+
+// What a cache row keeps besides its vector: pages and labels their mtime, sections their
+// text hash, heading and entry date.
+function entryMeta(item) {
+  return item.hash
+    ? { target: item.target, display: item.display, hash: item.hash, section: item.section, date: item.date }
+    : { target: item.target, display: item.display, mtime: item.mtime };
 }
 
 main().catch((e) => {

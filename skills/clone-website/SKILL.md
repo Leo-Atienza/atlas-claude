@@ -1,6 +1,6 @@
 ---
 name: clone-website
-description: Reverse-engineer and clone one or more websites in one shot — extracts assets, CSS, and content section-by-section and proactively dispatches parallel builder agents in worktrees as it goes. Use this whenever the user wants to clone, replicate, rebuild, reverse-engineer, or copy any website. Also triggers on phrases like "make a copy of this site", "rebuild this page", "pixel-perfect clone". Provide one or more target URLs as arguments.
+description: "Reverse-engineer and clone one or more websites in one shot — extracts assets, CSS, and content section by section and dispatches parallel builder agents in worktrees. Use whenever the user wants to clone, replicate, rebuild, reverse-engineer, or copy a website (\"make a copy of this site\", \"rebuild this page\", \"pixel-perfect clone\"). Target URLs as arguments."
 argument-hint: "<url1> [<url2> ...]"
 user-invocable: true
 license: MIT
@@ -9,7 +9,7 @@ metadata:
   sk_id: SK-145
 ---
 
-> **In the ATLAS system:** browser automation (Pre-Flight #1) is satisfied by the in-app **Claude_Browser** pane (`mcp__Claude_Browser__*`) — prefer it; `claude-in-chrome` and the `playwright-cli` skill are fallbacks. This skill produces a **Next.js 16 + shadcn/ui + Tailwind v4** codebase and expects that scaffold to exist (Pre-Flight #3); the upstream template pins `engines.node >=24` but the runtime works on the installed Node 22 — if a fresh scaffold is needed, `npx create-next-app@latest` + the `tailwind-setup`/`impeccable` skills set it up. `references/INSPECTION_GUIDE.md` is the extraction checklist. **Clone only sites you have the right to; never for impersonation or passing off a design as your own.**
+> **In the ATLAS system:** browser automation (Pre-Flight #1) is satisfied by the in-app **Claude_Browser** pane (`mcp__Claude_Browser__*`) — prefer it; `claude-in-chrome` and the `playwright-cli` skill are fallbacks. This skill produces a **Next.js 16 + shadcn/ui + Tailwind v4** codebase and expects that scaffold to exist (Pre-Flight #3); the upstream template pins `engines.node >=24` and the installed Node here is 24 (`node --version`) — if a fresh scaffold is needed, `npx create-next-app@latest` + the `tailwind-setup`/`impeccable` skills set it up. `references/INSPECTION_GUIDE.md` is the extraction checklist. **Clone only sites you have the right to; never for impersonation or passing off a design as your own.**
 
 # Clone Website
 
@@ -37,6 +37,7 @@ If the user provides additional instructions (specific fidelity level, customiza
 3. Verify the base project builds: `npm run build`. The Next.js + shadcn/ui + Tailwind v4 scaffold should already be in place. If not, tell the user to set it up first.
 4. Create the output directories if they don't exist: `docs/research/`, `docs/research/components/`, `docs/design-references/`, `scripts/`. For multiple clones, also prepare per-site folders like `docs/research/<hostname>/` and `docs/design-references/<hostname>/`.
 5. When working with multiple sites in one command, optionally confirm whether to run them in parallel (recommended, if resources allow) or sequentially to avoid overload.
+6. **Multi-page clones: keep a route map** (`docs/research/ROUTES.md`, from upstream `ee3f5a2`): one row per source URL → local route → the files that page owns. Query and fragment variants are states of one route, so reproduce them as states. Give each origin its own namespace (route prefix, `src/components/sites/<site>/`, `public/sites/<site>/`); add a port or a hash when names collide. Escape URL segments that clash with framework syntax (`_`, `@`, brackets, parentheses) with the framework's own mechanism, then open the real URL to check it. A later run extends existing pages and global styles; it never overwrites a page it did not create.
 
 ## Guiding Principles
 
@@ -135,7 +136,7 @@ Navigate to the target URL with browser MCP.
 ### Global Extraction
 Extract these from the page before doing anything else:
 
-**Fonts** — Inspect `<link>` tags for Google Fonts or self-hosted fonts. Check computed `font-family` on key elements (headings, body, code, labels). Document every family, weight, and style actually used. Configure them in `src/app/layout.tsx` using `next/font/google` or `next/font/local`.
+**Fonts** — Inspect `<link>` tags for Google Fonts or self-hosted fonts. Check computed `font-family` on key elements (headings, body, code, labels). Document every family, weight, and style actually used. Configure them in `src/app/layout.tsx` using `next/font/google` or `next/font/local`. A licensed or system-only face is never copied: swap in its free stand-in from `references/font-substitutes.md` (same-metric faces first) and list the swap in the report.
 
 **Colors** — Extract the site's color palette from computed styles across the page. Update `src/app/globals.css` with the target's actual colors in the `:root` and `.dark` CSS variable blocks. Map them to shadcn's token names (background, foreground, primary, muted, etc.) where they fit. Add custom properties for colors that don't map to shadcn tokens.
 
@@ -168,6 +169,8 @@ This is a dedicated pass AFTER screenshots and BEFORE anything else. Its purpose
 - Tablet: 768px
 - Mobile: 390px
 - At each width, note which sections change layout (column → stack, sidebar disappears, etc.) and at approximately which breakpoint the change occurs.
+
+**Each observation is one sample of a rule** (upstream `ee3f5a2`). Read declared values (computed styles, CSS variables, a library's live options such as `window.lenis`) instead of inferring them from one render. Vary viewport width (also wider than the design), viewport height, input and state until you know what drives each change. Drive the page with real wheel, touch and keyboard input: scripted `scrollTo` skips smooth-scroll and gesture handlers. Framer pages, sticky scenes, reveals and animated media: read [references/framer-and-motion.md](references/framer-and-motion.md).
 
 Save all findings to `docs/research/BEHAVIORS.md`. This is your behavior bible — reference it when writing every component spec.
 
@@ -431,8 +434,25 @@ After assembly, do NOT declare the clone complete. Take side-by-side comparison 
    - If the spec was right but the builder got it wrong: fix the component to match the spec
 5. Test all interactive behaviors: scroll through the page, click every button/tab, hover over interactive elements
 6. Verify smooth scroll feels right, header transitions work, tab switching works, animations play
+7. Compare source and clone at the **same viewport, scroll position and state**, after fonts, media and reveals settle (`shot.mjs` waits for that; `--compare` names the 3x3 cells that differ most). Check every width where step 1 found a rule changing, plus one wider than the design. Judge scroll and pointer behaviour with real input, and animated regions in their initial, active and settled states, including reverse scroll.
 
 Only after this visual QA pass is the clone complete.
+
+## Phase 6: Rebrand Sweep (only when the clone becomes its own product)
+
+A faithful clone keeps the original's name and assets on purpose. A clone used as the base for a
+**new** product must not: leftovers like an `AcmeButton` component, an `acme.com` link, or the
+original's brand blue are how a rebrand turns into passing off. Before shipping a rebranded clone,
+run the sweep and fix every hit:
+
+```bash
+node ~/.claude/skills/clone-website/scripts/brand-sweep.mjs . --avoid "Original Name" --domains original.com --colors "#hex1,#hex2"
+```
+
+It checks file contents and file/folder names, matches names inside identifiers, skips
+`docs/research/` (the specs, where the original's name belongs), and exits 1 on any hit, so it can
+gate a deploy. Take the colours from the Phase 1 global extraction. Images are not checked: swap
+logos and screenshots by hand.
 
 ## Pre-Dispatch Checklist
 

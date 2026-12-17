@@ -8,7 +8,7 @@ Open `BLURB.md`. Copy the **Default** variant (or one of the alternates) and pas
 
 ## 2. Link code on GitHub
 
-**Skip.** The system is local-only for now. If you later push it to GitHub, paste the URL here (`https://github.com/the user-the user/atelier-design-system`).
+**Skip.** The system is local-only for now. If you later push it to GitHub, paste the URL here (`https://github.com/<you>/<repo>`).
 
 ## 3. Link code from your computer
 

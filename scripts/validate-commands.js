@@ -65,15 +65,19 @@ function extractRefSlashCmds(text) {
 }
 
 function loadEnabledPluginNamespaces() {
-  // Slash commands of the form /<plugin>:<sub> are provided by plugins
-  // listed under enabledPlugins in settings.json. These should not be
+  // Slash commands of the form /<plugin>:<sub> are provided by plugins that
+  // are ENABLED under enabledPlugins — settings.json, with settings.local.json
+  // overriding per key the way Claude Code merges them. These should not be
   // counted as ghosts — they live inside the plugin package, not commands/.
-  const SETTINGS = path.join(HOME, '.claude', 'settings.json');
-  try {
-    const cfg = JSON.parse(fs.readFileSync(SETTINGS, 'utf8'));
-    const plugins = cfg.enabledPlugins || {};
-    return new Set(Object.keys(plugins).map(k => k.split('@')[0]));
-  } catch { return new Set(); }
+  // A key set to `false` is a disabled plugin whose commands do not load; until
+  // 2026-11-06 every key counted, so 5 REFERENCE.md slashes into the four
+  // plugins disabled in 10.29 read as real (audit F5: ghosts=0).
+  const merged = {};
+  for (const f of ['settings.json', 'settings.local.json']) {
+    try { Object.assign(merged, JSON.parse(fs.readFileSync(path.join(HOME, '.claude', f), 'utf8')).enabledPlugins || {}); }
+    catch { /* absent or unreadable → contributes nothing */ }
+  }
+  return new Set(Object.entries(merged).filter(([, on]) => on === true).map(([k]) => k.split('@')[0]));
 }
 
 function main() {
@@ -91,6 +95,8 @@ function main() {
   // (e.g. /install-github-app is a Claude Code built-in). Allow-list them.
   const ALLOW_GHOST = new Set([
     '/install-github-app',  // Claude Code built-in
+    '/export',              // Claude Code built-in (REFERENCE.md cache and context facts)
+    '/code-review',         // Claude Code built-in skill (bundled), not a local command file
     '/skill-creator',       // Anthropic skill, not a local command file
     '/loop',                // skill, no command file
     '/schedule',            // skill, no command file

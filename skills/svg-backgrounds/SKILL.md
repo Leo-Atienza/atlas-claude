@@ -67,9 +67,11 @@ paste the exported SVG and swap its hard-coded fills for `var(--accent …)` to 
 ## Reference files
 
 - **`reference/svg-recipes.md`** — all 15 families, each with a complete copy-paste `<svg>`, the
-  right `preserveAspectRatio`, and 2–3 tuning knobs. Plus the gated CSS-animation pattern.
+  right `preserveAspectRatio`, and 2–3 tuning knobs. Plus § 16 liquid glass over page content
+  (SVG displacement in Chromium, blur elsewhere) and the gated CSS-animation pattern.
 - **`reference/generative-canvas.md`** — the animated canvas techniques (distilled from genjutsu,
   MIT): a shared DPR-aware / reduced-motion / self-cleaning mount helper, then particles, noise
-  fields, flow fields, L-systems, fractals, and generative grids/Voronoi.
+  fields, flow fields, L-systems, fractals, and generative grids/Voronoi. Plus exporting a scene
+  to MP4 for an in-app "export video" button.
 
 > In the ATLAS web-dev system: a signature-effects sibling (impeccable reference/signature-effects.md) — one signature background per page; re-tune colors to brand, never ship a recognizable preset raw.

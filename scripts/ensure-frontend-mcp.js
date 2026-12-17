@@ -5,7 +5,7 @@
  *
  * Context: the 5 UI-component MCP servers (shadcn, heroui, aceternity,
  * magicuidesign-mcp, iconify) were demoted from GLOBAL user scope on
- * 2026-05-28 (jazzy-wren audit) to cut global tool-surface bloat. This restores
+ * 2026-05-28 to cut global tool-surface bloat. This restores
  * them automatically — but only in projects that actually need them (detected
  * via package.json frontend deps) — satisfying the requirement that demoted
  * servers stay automatically available to relevant new/current projects.
@@ -38,7 +38,8 @@ const FRONTEND_DEPS = [
 function debug(msg) { if (process.env.EFM_DEBUG) console.error("[ensure-frontend-mcp]", msg); }
 function slug(p) { return p.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 120) || "root"; }
 
-function run(targetRaw) {
+/** Provision once; returns the user-visible line when servers were added, else null. */
+function provision(targetRaw) {
   try {
     const target = path.resolve(targetRaw || process.cwd());
     if (target === CLAUDE_DIR) return debug("target is ~/.claude — skip");
@@ -68,32 +69,45 @@ function run(targetRaw) {
       if (!(name in cfg.mcpServers)) { cfg.mcpServers[name] = def; added.push(name); }
     }
 
+    let message = null;
     if (added.length) {
       if (!cfg._comment_frontend_mcp) {
-        cfg._comment_frontend_mcp = "Frontend UI-component MCP servers auto-added once by ~/.claude/scripts/ensure-frontend-mcp.js (jazzy-wren audit). This project is now marked provisioned and will NOT be touched again — add/remove freely.";
+        cfg._comment_frontend_mcp = "Frontend UI-component MCP servers auto-added once by ~/.claude/scripts/ensure-frontend-mcp.js. This project is now marked provisioned and will NOT be touched again — add/remove freely.";
       }
-      const tmp = mcpPath + ".tmp";
+      const tmp = `${mcpPath}.tmp.${process.pid}`;   // v10.31 (F23): pid-suffixed temp + rename
       fs.writeFileSync(tmp, JSON.stringify(cfg, null, 2));
       fs.renameSync(tmp, mcpPath);
-      console.log(`[ensure-frontend-mcp] added ${added.join(", ")} to ${target}/.mcp.json — approve on next session to activate`);
+      message = `[ensure-frontend-mcp] added ${added.join(", ")} to ${target}/.mcp.json — approve on next session to activate`;
     }
 
     // Mark provisioned (whether we added or all were already present).
     fs.mkdirSync(MARKER_DIR, { recursive: true });
     fs.writeFileSync(marker, new Date().toISOString() + "\n");
-  } catch (e) { debug(String((e && e.message) || e)); /* fail-open */ }
+    return message;
+  } catch (e) { debug(String((e && e.message) || e)); return null; /* fail-open */ }
 }
 
+/** session-start-router contract (v10.31): null | { context } */
+function run(data) {
+  const message = provision((data && data.cwd) || null);
+  return message ? { context: message } : null;
+}
+
+module.exports = { run, provision };
+
 // CWD resolution: stdin payload (.cwd) for hook use, else argv, else process.cwd().
-if (process.argv[2] || process.stdin.isTTY) {
-  run(process.argv[2]);
-} else {
-  let raw = "";
-  process.stdin.on("data", (c) => (raw += c));
-  process.stdin.on("end", () => {
-    let cwd = null;
-    if (raw) { try { cwd = JSON.parse(raw).cwd; } catch { /* ignore */ } }
-    run(cwd);
-  });
-  process.stdin.on("error", () => run(null));
+if (require.main === module) {
+  const print = (m) => { if (m) console.log(m); };
+  if (process.argv[2] || process.stdin.isTTY) {
+    print(provision(process.argv[2]));
+  } else {
+    let raw = "";
+    process.stdin.on("data", (c) => (raw += c));
+    process.stdin.on("end", () => {
+      let cwd = null;
+      if (raw) { try { cwd = JSON.parse(raw).cwd; } catch { /* ignore */ } }
+      print(provision(cwd));
+    });
+    process.stdin.on("error", () => print(provision(null)));
+  }
 }

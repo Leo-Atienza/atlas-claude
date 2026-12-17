@@ -37,7 +37,7 @@ Add DATED mandate checks with official URLs + a "re-fetch if >30 days" rule:
 This is the machinery that would have caught the SDK-57 drift class a week earlier.
 
 ## D8 — `create-atlas-app` (mirror of create-atlas-web)
-Expo (SDK 57) + expo-router + `starter-tokens.ts` + `userInterfaceStyle:"automatic"` (the runtime-proven trap) + jest-expo/RNTL + Reassure + Maestro smoke + `app-quality.yml` + Sentry-optional + ~60-line CLAUDE.md definition-of-done. `[the user — conservative default: build locally, run the gate suite locally (emulator render + lint/tsc/test + Maestro), STOP before repo creation.]`
+Expo (SDK 57) + expo-router + `starter-tokens.ts` + `userInterfaceStyle:"automatic"` (the runtime-proven trap) + jest-expo/RNTL + Reassure + Maestro smoke + `app-quality.yml` + Sentry-optional + ~60-line CLAUDE.md definition-of-done. `[USER — conservative default: build locally, run the gate suite locally (emulator render + lint/tsc/test + Maestro), STOP before repo creation.]`
 
 ## D9 — ship-mobile checklist (one build-workflow section)
 tactile AR-T audit → device proof (`mobile` MCP) → Maestro smoke → store assets (fastlane screenshots + Canva MCP) → app-store-review skill (SK-135) pre-submit → EAS Submit → staged rollout + **crash-free gate** (D5) → cook-log entry (`app-dev/cook-log.md`).

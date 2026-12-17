@@ -1,0 +1,108 @@
+{
+  "task": "draft-commit",
+  "_note": "Small sample set. `examples` are canned replies that prove each check can pass and fail (run-evals.mjs --self-test, no model needed). Add cases from your own work.",
+  "cases": [
+    {
+      "prompt": "Draft the commit message for this staged diff.\n\n--- git diff --stat ---\n src/price.ts | 2 +-\n 1 file changed, 1 insertion(s)(+), 1 deletion(s)(-)\n\n--- git diff ---\ndiff --git a/src/price.ts b/src/price.ts\n--- a/src/price.ts\n+++ b/src/price.ts\n@@ -4,7 +4,7 @@ export function toCents(value: number) {\n-  return Math.floor(value * 100) / 100;\n+  return Math.round(value * 100) / 100;\n }",
+      "expect": {
+        "grounded": true,
+        "fields": [
+          {
+            "path": "subject",
+            "regex": "^(feat|fix|refactor|test|docs|chore|perf|ci)(\\([^)]*\\))?!?: "
+          },
+          {
+            "path": "subject",
+            "maxLength": 72
+          },
+          {
+            "path": "subject",
+            "regex": "round|price|cent"
+          }
+        ]
+      },
+      "examples": {
+        "pass": [
+          {
+            "subject": "fix(price): round to the nearest cent",
+            "body": "Math.floor cut prices down."
+          }
+        ],
+        "fail": [
+          {
+            "subject": "Updated file",
+            "body": ""
+          }
+        ]
+      }
+    },
+    {
+      "prompt": "Draft the commit message for this staged diff.\n\n--- git diff --stat ---\n README.md | 3 ++-\n 1 file changed, 2 insertion(s)(+), 1 deletion(s)(-)\n\n--- git diff ---\ndiff --git a/README.md b/README.md\n--- a/README.md\n+++ b/README.md\n@@ -10,4 +10,5 @@ ## Install\n-npm install\n+Use Node 22 or newer, then run:\n+pnpm install",
+      "expect": {
+        "grounded": true,
+        "fields": [
+          {
+            "path": "subject",
+            "regex": "^(docs|chore)(\\([^)]*\\))?!?: "
+          },
+          {
+            "path": "subject",
+            "maxLength": 72
+          },
+          {
+            "path": "subject",
+            "regex": "readme|install|pnpm|node"
+          }
+        ]
+      },
+      "examples": {
+        "pass": [
+          {
+            "subject": "docs: switch install steps to pnpm",
+            "body": ""
+          }
+        ],
+        "fail": [
+          {
+            "subject": "feat: add a payment page",
+            "body": ""
+          }
+        ]
+      }
+    },
+    {
+      "prompt": "Draft the commit message for this staged diff.\n\n--- git diff --stat ---\n src/search.ts | 2 ++\n 1 file changed, 2 insertion(s)(+), 0 deletion(s)(-)\n\n--- git diff ---\ndiff --git a/src/search.ts b/src/search.ts\n--- a/src/search.ts\n+++ b/src/search.ts\n@@ -12,6 +12,8 @@ export async function search(query: string) {\n+  const term = query.trim();\n+  if (!term) return [];\n   const res = await fetch(url(term));",
+      "expect": {
+        "grounded": true,
+        "fields": [
+          {
+            "path": "subject",
+            "regex": "^(feat|fix|refactor|test|docs|chore|perf|ci)(\\([^)]*\\))?!?: "
+          },
+          {
+            "path": "subject",
+            "maxLength": 72
+          },
+          {
+            "path": "subject",
+            "regex": "search|empty|blank|query"
+          }
+        ]
+      },
+      "examples": {
+        "pass": [
+          {
+            "subject": "fix(search): return no results for an empty query",
+            "body": ""
+          }
+        ],
+        "fail": [
+          {
+            "subject": "fix: typo",
+            "body": ""
+          }
+        ]
+      }
+    }
+  ]
+}

@@ -24,16 +24,16 @@ If it survives all five, build it. If you're unsure, the restrained version (sta
 
 | The brief wants… | Reach for | Weight | License |
 |---|---|---|---|
-| Ambient animated gradient **backdrop** (hero, section, full-page) | paper `MeshGradient` (default) | ~zero-dep canvas | PolyForm Shield ⚠ |
+| Ambient animated gradient **backdrop** (hero, section, full-page) | paper `MeshGradient` (default) | ~zero-dep canvas | Apache-2.0 (≥0.0.77) |
 | Same, but you need an **MIT-clean** dep or a true 3D camera-driven gradient | `@shadergradient/react` | heavy (pulls R3F + three) | MIT |
-| **Liquid-metal / chrome** logo, wordmark, or icon | paper `LiquidMetal` | ~zero-dep canvas | PolyForm Shield ⚠ |
+| **Liquid-metal / chrome** logo, wordmark, or icon | paper `LiquidMetal` | ~zero-dep canvas | Apache-2.0 (≥0.0.77) |
 | A single **glass** focal surface that refracts content under it | `liquid-glass-react` | light, Chromium-only displacement | MIT |
 | **3D scene** — configurator, spatial concept, depth-is-the-message | load **threejs** (SK-007) | heavy (three ~600KB) | MIT |
-| Image filters (fluted glass, water, dithering, halftone) on a **photo/logo** | paper `FlutedGlass` / `Water` / `Dithering` / `ImageDithering` | ~zero-dep canvas | PolyForm Shield ⚠ |
+| Image filters (fluted glass, water, dithering, halftone) on a **photo/logo** | paper `FlutedGlass` / `Water` / `Dithering` / `ImageDithering` | ~zero-dep canvas | Apache-2.0 (≥0.0.77) |
 | A **preset 3D backdrop** fast, or a ready-made animated component | `vanta` (+ `three`) / `react-bits` (copy-in) | ~120KB / per-component | MIT / MIT + Commons Clause |
-| A **drawn line** that reveals on scroll, threading sections of a narrative page | SVG path + dashoffset (§F — DrawSVG SK-044, or CSS `animation-timeline: view()`) | ~zero | — |
+| A **drawn line** that reveals on scroll, threading sections of a narrative page | SVG path + dashoffset (§F — DrawSVG in gsap SK-042, or CSS `animation-timeline: view()`) | ~zero | — |
 
-⚠ **PolyForm Shield 1.0.0** (paper-design): source-available, free for any purpose *except building a product that competes with paper.design*. Fine for portfolio, marketing, course, hackathon, and client sites. If the project itself is a design tool / shader product, use the MIT alternative (shadergradient) or a CSS mesh instead.
+**License (paper-design shaders):** the package moved from PolyForm Shield 1.0.0 to **Apache-2.0** on 2026-06-27. npm `0.0.77` (2026-07-02) and later carry Apache-2.0, so pin `>=0.0.77`. Version `0.0.76` and older stay under PolyForm Shield (noncompete with paper.design). The separate `paper-design/liquid-logo` demo app is still PolyForm Shield; ATLAS copies no code from it.
 
 ---
 
@@ -216,6 +216,10 @@ Full 3D (a product configurator, a spatial concept, a hero where depth IS the me
 
 3D earns its place ONLY when depth carries meaning. A configurator, a spatial walkthrough, a single hero object the product is actually about → yes. A floating torus-knot behind a SaaS headline → expensive slop (imagery-and-assets.md decision tree, branch 3). shadergradient (effect A2) is the bridge case: R3F under the hood, but it's a gradient, not a scene — treat its weight and SSR rules as 3D.
 
+**Once the gate passes, write a one-page brief before any code** (the shape of blendi-remade/dioramas `docs/briefs/`, MIT): **Brand** (one line) · **Signature interaction** (what the visitor does and what the scene does back, with the models and effects it needs) · **Scene and choreography** (a distinct camera state per scroll section) · **Page sections** · **Art direction** (hex values and a font pair) · **Must be true in screenshots** (one sentence a still frame must prove). The post stack, beams, reflections, model budget and compile-before-reveal live in the threejs skill and `threejs-imperative/reference/threejs-cinematic.md`.
+
+**The 3D bar, judged on screenshots** (`shot.mjs --gpu`): a motivated key light with rim or fill, real shadows and AO contact (never flat "default three.js"); PBR maps and an env map, no blown-out whites, no plastic look; subject and typography composed together; the signature interaction discoverable within 3 s and striking as a still; a distinct, eased camera state per section; a loader that fits the world, with shaders compiled before the reveal; a touch equivalent and no horizontal scroll at 390x844; no console errors; the frame rate holding on this machine's GPU, not a 4090's.
+
 ---
 
 ## E. Fast drop-ins — Vanta preset backdrops & react-bits effects
@@ -264,7 +268,7 @@ const VantaBackdrop = dynamic(() => import('@/components/VantaBackdrop'), {
 Guards: **pass `THREE` in the options** (don't rely on `window.THREE`); it renders behind content, never as the LCP element; give it a still on-brand `loading` fallback; Vanta has **no built-in reduced-motion** — add a `prefers-reduced-motion` branch that renders the static fallback instead of initializing. **Version trap:** Vanta uses older three internals — if an effect throws with a modern `three`, pin `three` to the version Vanta's README ships, or use an A/A2 shader instead.
 
 ### E2 — react-bits — copy-in animated components
-139 animated React components — text (BlurText, SplitText), backgrounds (Aurora, Ballpit, Threads), UI & animations. **Copy-in, you own the code** (like shadcn), 4 variants — use **TS-TW** on this stack:
+218 animated React components (2026-10-21) — text (BlurText, SplitText), backgrounds (Aurora, Ballpit, Threads), UI, animations and micro-interactions. **Copy-in, you own the code** (like shadcn), 4 variants — use **TS-TW** on this stack:
 
 ```bash
 npx shadcn@latest add @react-bits/Aurora-TS-TW
@@ -272,17 +276,27 @@ npx shadcn@latest add @react-bits/Aurora-TS-TW
 
 MIT + Commons Clause (build freely; don't resell the components — the code lives in the project that renders it, never in a shared stash). Same class as the auto-bundled aceternity/magicui — it plugs into the existing shadcn CLI + MCP workflow. Treat every react-bits piece as a **starting point**: change colors/type/easing to the brand tokens and cut what you don't use — shipping `Aurora` or `Ballpit` at its defaults reads as "a react-bits site" (AR-class slop). Its background effects still obey the one-signature-per-page gate.
 
-**Pick from the full index, not from memory:** `wiki/web-dev/react-bits-catalog.md` lists all 139 by category with each one's **real dependency cost** — 32 are zero-dep (pure React/CSS), 52 want `motion`/`gsap`, 31 pull `ogl` (~50KB), 24 drag in `three` + R3F. Exhaust the free tier before spending bundle on a backdrop: `Waves`, `Lightning`, `DotField`, `StarBorder`, `ElectricBorder`, `SpotlightCard` cost nothing. Anything in the `3D` tier is a §D-class decision, not a drop-in. (⚠ `Lanyard` reports no deps upstream but actually imports the whole R3F stack — treat as 3D.)
+**Pick from the full index, not from memory:** `wiki/web-dev/react-bits-catalog.md` lists all 218 by category with each one's **real dependency cost**, read from the imports (the registry under-reports): 48 are zero-dep with no GPU (pure React/CSS), 64 want `motion`/`gsap`/icons, 86 are hand-written WebGL with no library (zero bundle but a GPU context, so the one-signature-per-page gate still applies), 10 pull `ogl` (~50KB), 2 `vgpu`, 8 drag in `three` or `matter-js`. Most backgrounds moved from `ogl`/`three` to raw WebGL in 2026, and `Waves`, `Lightning` and `DotField`, which the July scan called free, were raw WebGL all along. Exhaust the free tier first: `StarBorder`, `SpotlightCard`, `GlareHover` and `CurvedLoop` cost nothing. Anything in the `3D` tier is a §D-class decision, not a drop-in.
 
 More free copy-in libraries in this exact class — **Magic UI, Aceternity UI (free components), Cult UI, Eldora UI, Animata** (all MIT / free-for-commercial, verified) — are catalogued on the web-dev brain's `resources.md` § *Copy-in component libraries*, with the same "adapt to brand, never ship raw" rule. (`ui.buoucoding.com` was checked and **excluded** — proprietary license, not free for commercial use.)
 
 ## F. Drawn-line scroll reveal — SVG path + dashoffset
 
-An SVG path that draws itself as the page scrolls: `stroke-dasharray: <len>; stroke-dashoffset: <len> → 0`, scrubbed by GSAP ScrollTrigger / DrawSVG (SK-044) — or pure CSS via `animation-timeline: view()` where supported (Firefox needs the JS fallback; see the build-workflow watchlist). Earns its place on narrative/marketing scroll pages as a connective thread between sections. Same ration as everything in this file: it IS the page's one signature effect, not an addition to one.
+An SVG path that draws itself as the page scrolls: `stroke-dasharray: <len>; stroke-dashoffset: <len> → 0`, scrubbed by GSAP ScrollTrigger / DrawSVG (gsap SK-042) — or pure CSS via `animation-timeline: view()` where supported (older browsers need the JS fallback; see the build-workflow watchlist). Earns its place on narrative/marketing scroll pages as a connective thread between sections. Same ration as everything in this file: it IS the page's one signature effect, not an addition to one.
 
 **The load-bearing rule — the single most-cited complaint about this effect in the field: the line NEVER crosses text.** Keep it low-opacity (≤0.25), z-index *below* content, and route the path through gutters/whitespace; a decorative stroke over a heading or body copy is an instant readability fail, and no scroll choreography buys it back. Reduced motion: show the completed path statically (the same `both`-fill discipline as any drawn rule — duration-zeroing alone leaves a dashoffset-hidden path invisible). Color: a hairline/structure tone from the page's own tokens, never a new accent.
 
 (Added 2026-07-17 from the design-brief deltas — the one effect the gradient/glass/metal/3D set didn't cover.)
+
+## G. On the shelf, gated (2026-09 sweep)
+
+Three candidates surfaced by the 2026-09 research pass. Same five-point gate as everything above; only the first is licence-vetted.
+
+| Candidate | What | Status | Reach for it when |
+|---|---|---|---|
+| **ThreeUI** — `github.com/MengTo/threeui` (Meng To) | 160+ free three.js components and landing-page sections: procedural 3D heroes, shaders, icons, motion; live preview + full TSX; installable via the shadcn CLI or over MCP | **MIT** (licence field read from the GitHub API 2026-09-07; 5.3k stars, pushed 2026-09-03). Not vendored — copy-in per component, like react-bits | a 3D hero where depth carries meaning (effect D) and you want a vetted starting scene instead of a blank R3F canvas. **Re-colour to brand, one per page, static fallback** — the presets are recognisable, and a stock ThreeUI hero is a stock hero |
+| Fractal / liquid-glass generators (designminis.com, "9 fractal glass effects") | parameterised refraction surfaces | **Unvetted** — licence and dependency unknown; not cloned | a candidate for effect C's single refracting panel; vet the licence before a line of it ships |
+| `img2threejs` | reference image → code-only procedural three.js model (no mesh files) | **Unvetted** — not cloned | the imagery decision tree's 3D branch when the subject is drawable but no model exists; vet first |
 
 ## Shared: SSR Pattern, Reduced Motion, Perf Budget
 
@@ -322,15 +336,15 @@ export const usePrefersReducedMotion = () =>
 
 ---
 
-## Verified Packages (npm view, 2026-07-04)
+## Verified Packages (npm view, 2026-11-14)
 
 | Package | Version | License | React | Notes |
 |---|---|---|---|---|
-| `@paper-design/shaders-react` | 0.0.77 | **PolyForm Shield 1.0.0** (noncompete, source-available) | 18 \|\| 19 | Zero-dep canvas shaders; 29 components incl. `MeshGradient`, `LiquidMetal`, `FlutedGlass`, `Water`, `Dithering`. Pre-1.0 API may shift — pin the version. |
+| `@paper-design/shaders-react` | 0.0.82 | Apache-2.0 (since 0.0.77; 0.0.76 and older are PolyForm Shield) | 18 \|\| 19 | Zero-dep canvas shaders; 29 components incl. `MeshGradient`, `LiquidMetal`, `FlutedGlass`, `Water`, `Dithering`. Pre-1.0 API may shift — pin the version. |
 | `@shadergradient/react` | 2.4.20 | MIT | 18 \|\| 19 | Needs `@react-three/fiber` + `three` + `three-stdlib` + `camera-controls`. R3F v9 ↔ React 19. |
 | `liquid-glass-react` | 1.1.1 | MIT | >=19 | Displacement is **Chromium-only**; Safari/Firefox degrade to frosted blur. |
-| `@react-three/fiber` | 9.6.1 | MIT | >=19 <19.3 | The 3D base — see threejs skill (SK-007). The bare `react-three-fiber` name is the deprecated old package; always use the scoped `@react-three/*`. |
+| `@react-three/fiber` | 9.8.2 | MIT | >=19 <19.4 | The 3D base — see threejs skill (SK-007). The bare `react-three-fiber` name is the deprecated old package; always use the scoped `@react-three/*`. |
 
 ---
 
-**Avoid**: Shipping any shader at its default palette or default speed. More than one signature effect per page. Glass with nothing behind it, or as load-bearing legibility in Safari/Firefox. R3F effects imported without `dynamic({ ssr: false })`. Looping logo/3D in high-frequency UI. Any effect without a `prefers-reduced-motion` still frame. Using paper-design shaders in a product that competes with paper.design.
+**Avoid**: Shipping any shader at its default palette or default speed. More than one signature effect per page. Glass with nothing behind it, or as load-bearing legibility in Safari/Firefox. R3F effects imported without `dynamic({ ssr: false })`. Looping logo/3D in high-frequency UI. Any effect without a `prefers-reduced-motion` still frame. Pinning paper-design shaders below `0.0.77` (PolyForm Shield) in a product that competes with paper.design.

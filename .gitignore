@@ -1,151 +1,65 @@
-# Credentials and secrets
-.credentials.json
-.claude/settings.local.json
-settings.local.json
-
-# Runtime state
-.last-session-handoff
-handoffs/
-session-state.md
-handoff-next-session.md
-
-# Project-specific memory (contains personal session data)
-projects/
-
-# Logs (runtime artifacts)
-logs/
-
-# Cache and temp
-cache/
-.cache/
-*.pyc
-__pycache__/
-stats-cache.json
-mcp-needs-auth-cache.json
-
-# Knowledge graphs (per-repo, locally rebuilt)
-.code-review-graph/
-graphify-out/
-
-# Runtime history and state
-history.jsonl
-shell-snapshots/
-debug/
-backups/
-todos/
-plans/
-
-# IDE integration (auto-generated)
-ide/
-
-# Node
-node_modules/
-package-lock.json
-
-# OS files
-.DS_Store
-Thumbs.db
-
-# Telemetry (runtime analytics)
-telemetry/
-
-# Session state (ephemeral handoffs)
-sessions/
-
-# Claude internal
-.claude-code-version
-statsig/
-
-# Plugin runtime state (install counts, caches)
-plugins/cache/
-plugins/blocklist.json
-plugins/install-counts-cache.json
-plugins/installed_plugins.json
-plugins/known_marketplaces.json
-plugins/marketplaces/
-
-# Other runtime directories
-session-env/
-downloads/
-flow-knowledge/
-usage-data/
-scheduled-tasks/
-
-# Temp/corrupt files
-*.tmp
-*.corrupt.*
-*.stackdump
-
-# TRASH
-TRASH/
-TRASH-FILES.md
-
-# Personal Windows-only binary (compiled paths leak; keep local-only)
-bin/claudio
-
-# ---- Added 2026-07-24 (v10.3.1 full-mirror sync) ----
-# Operational/session state. The DIRECTORIES are part of the system and are
-# documented in RUNTIME-STATE.md; only the per-session CONTENTS are private.
-# Schema/format templates are re-included so adopters can populate their own.
-atlas-kg/*
-!atlas-kg/SCHEMA.md
-proposals/*
-!proposals/TEMPLATE.md
-atlas-action-graph/
-tasks/
-teams/
-context-mode/
-# MCP servers: ship the source, never the vendored dependency trees.
-mcp-servers/**/node_modules/
-# Archived brain-consolidation tarballs (personal knowledge snapshots).
-_archived/
-# Plugin runtime state — machine-specific paths and install counts.
-plugins/.install-manifests
-plugins/.last_inuse_sweep
-plugins/data/
-# Personal-identity skills: real name, school, course codes, personal voice.
-skills/*-style/
-skills/*-style-*/
-# Hook written for a personal project.
-hooks/_archived/*-ship-guard.js
-# Third-party ecosystem skills symlinked from ~/.agents/skills/.
-# Documented in skills/SYMLINKS.md; never vendored (a cp -r would deref them).
-skills/android-development/
-skills/building-native-ui/
-skills/data-fetching/
-skills/deploy-to-vercel/
-skills/expo-api-routes/
-skills/expo-cicd-workflows/
-skills/expo-deployment/
-skills/expo-dev-client/
-skills/expo-module/
-skills/expo-tailwind-setup/
-skills/expo-ui-jetpack-compose/
-skills/expo-ui-swiftui/
-skills/frontend-design/
-skills/grill-me/
-skills/native-data-fetching/
-skills/next-best-practices/
-skills/next-cache-components/
-skills/prd-to-plan/
-skills/react-native/
-skills/skill-creator/
-skills/swift-concurrency-pro/
-skills/swift-testing-pro/
-skills/swiftui-pro/
-skills/upgrading-expo/
-skills/use-dom/
-skills/vercel-composition-patterns/
-skills/vercel-react-best-practices/
-skills/web-design-guidelines/
-skills/write-a-prd/
-# Third-party repo clone (has its own .git); not ours to redistribute.
-skills/_external/
-# Real identifiers used by scripts/sanitize-for-public.js. NEVER commit.
+# Never commit: the words the cleaner removes, and anything with a secret in it.
 scripts/sanitize-identity.json
-# Personal engineering journal: client names, private project post-mortems.
-# Adopters keep their own; examples/SYSTEM_CHANGELOG.md shows the format.
+.credentials.json
+.env
+.env.*
+!.env.example
+settings.local.json
+*.pem
+*.key
+
+# Your data, in case you run this repo as your ~/.claude (see RUNTIME-STATE.md).
+/projects/
+/handoffs/
+/logs/
+/cache/
+/sessions/
+/session-env/
+/session-state.md
+/tasks/
+/teams/
+/todos/
+/plans/
+/backups/
+/file-history/
+/shell-snapshots/
+/debug/
+/downloads/
+/usage-data/
+/telemetry/
+/statsig/
+/ide/
+/plugins/
+/context-mode/
+/atlas-action-graph/
+/atlas-kg/*
+!/atlas-kg/SCHEMA.md
+/proposals/*
+!/proposals/TEMPLATE.md
+/history.jsonl
+/stats-cache.json
+/mcp-needs-auth-cache.json
+/.last-session-handoff
 /SYSTEM_CHANGELOG.md
 /SYSTEM_CHANGELOG-ARCHIVE.md
-# Capability system for one person's university coursework.
-systems/coursework/
+/config/capability-index.json
+TRASH/
+
+# Private by kind: personal style skills, coursework, retired bundles.
+/skills/*-style/
+/skills/*-style-*/
+/skills/_archived/
+/skills/_external/
+/systems/coursework/
+
+# Built or installed
+node_modules/
+__pycache__/
+*.pyc
+.code-review-graph/
+graphify-out/
+skills/demo-reel/assets/vendor/gsap.min.js
+.DS_Store
+Thumbs.db
+*.tmp
+*.stackdump

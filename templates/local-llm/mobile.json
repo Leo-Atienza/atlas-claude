@@ -1,0 +1,13 @@
+{
+  "_comment": "Project override for the ATLAS local-LLM pipeline (written by /new-mobile-app). Merged over ~/.claude/config/local-llm.default.json: `digest.commands` are the chatty commands context-guard advises wrapping in `crun`, `digest.globs` the read paths worth pre-digesting. Delete a key to fall back to the global default; delete the file to opt out entirely.",
+  "digest": {
+    "commands": [
+      "npm test", "npx jest", "jest", "npx vitest", "npx expo start", "npx expo run:android", "npx expo run:ios", "npx expo prebuild", "eas build", "eas submit",
+      "flutter test", "flutter analyze", "flutter build", "flutter run", "dart analyze",
+      "./gradlew", "gradlew", "gradle", "xcodebuild", "pod install",
+      "npx eslint", "eslint", "npm audit",
+      "git diff", "git log -p", "adb logcat", "tail -n"
+    ],
+    "globs": ["docs/**", "logs/**", "*.log", "CHANGELOG*", "**/*.jsonl", "android/**/*.gradle*", "ios/**/*.pbxproj"]
+  }
+}

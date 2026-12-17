@@ -1,100 +1,46 @@
-# What ships here, and what doesn't
+# What ships here, and what does not
 
-This repository publishes the **ATLAS system** — the doctrine, hooks, scripts,
-commands, agents, and skills that make it work — so anyone can read it, copy it, or
-run it themselves.
+This repo publishes the working parts of one person's Claude Code setup: the rules, hooks, scripts, commands, agents and
+skills. The personal layer is left out.
 
-It is deliberately **not** a full mirror of the maintainer's live `~/.claude/`. The
-personal layer is stripped: no session history, no knowledge vault, no private or
-client project work, and no skills that encode one person's identity. What's left is
-the machinery.
+## How the copy is made
 
-Some documentation cross-references point at files that aren't here. That's expected,
-and this page explains each case.
+1. `scripts/export-public.js` copies from the live setup. It works from a list of what may ship, so a new private file is
+   left out unless someone adds it to the list.
+2. `scripts/sanitize-for-public.js` rewrites names, emails, paths and project names in every text file.
+3. The same script with `--check` scans the result and fails on any leftover name or anything shaped like a key.
+4. Claude agents read it for what a word list cannot catch.
+5. `scripts/apply-public.js` moves the result into this repo.
 
-## Sanitization
+The words to remove live in `scripts/sanitize-identity.json`, which is gitignored: a published cleaner must not carry the
+words it removes. To run this for your own setup, start from
+[`scripts/sanitize-identity.example.json`](scripts/sanitize-identity.example.json).
 
-`scripts/sanitize-for-public.js` rewrites every text file before publication.
-
-| Real value | Published as |
+| In the live setup | In this repo |
 |---|---|
-| `C:/Users/<name>/.claude/`, `/c/Users/<name>/.claude/` | `~/.claude/` |
-| `C:/Users/<name>/.agents/` | `~/.agents/` |
-| Personal knowledge vault path | `<your-vault-path>/` |
-| Any other home-directory path | `~/` |
-| Session/cwd slug (`C--Users-<name>--claude`) | `<your-cwd-slug>` |
-| Bare OS username | `<user>` |
-| Owner's real name (possessive and hyphenated forms, any case) | `the user` |
-| Personal email addresses | `<your-email>` |
-| School name | `[school]` |
-| Course codes | `[course]` |
-| Private/client project names | `[personal-project]` |
+| A home folder path | `~/` |
+| The owner's name | `the user` |
+| A teammate's name | `teammate` |
+| A private project | `example-project` |
+| A course or client code | `ABC101`, `ABC102` and so on |
+| An email address | `<your-email>` |
 
-The identifier list lives in `scripts/sanitize-identity.json`, which is
-**gitignored** — a published scrubber must not carry the very words it removes. Copy
-`scripts/sanitize-identity.example.json` to set up your own.
+## Left out because it is personal
 
-Verify a tree before publishing:
+- The notes vault, session history, handoffs, logs and the contents of the knowledge graph.
+- The change log (`SYSTEM_CHANGELOG.md`). Docs tell you to write to one: keep your own.
+  [`examples/SYSTEM_CHANGELOG.md`](examples/SYSTEM_CHANGELOG.md) shows the format.
+- Skills that copy one person's coding style, coursework or job search.
+- Scheduled tasks for private projects, and test questions about the private vault.
 
-```bash
-node scripts/sanitize-for-public.js . --check
-```
+Some docs mention vault pages such as `wiki/web-dev/stack.md`. They are private notes. Where a skill names one, it works
+without it.
 
-Exit `0` is clean; `1` lists every offending file. The check also fails on credential
-*shapes* (Anthropic/OpenAI keys, GitHub tokens, AWS keys, Slack tokens, PEM private
-keys) regardless of identity config.
+## Left out because it belongs to someone else
 
-Two lessons are baked in, both from real misses:
+- Skills installed from other repos: [`skills/SYMLINKS.md`](skills/SYMLINKS.md) lists them with the install command.
+- Plugins: install them from Claude Code's plugin marketplace.
+- Packages (`node_modules`), one sound player, and the GSAP library file, which is downloaded on first use.
+- Retired skills. Older versions of this repo had an archive folder; it is gone.
 
-- **List spaced, hyphenated, and glued spellings separately.** A word-boundary match
-  on `Some-Name` will not catch `SomeName` or `Some Name`.
-- **`.gitignore` is never scrubbed.** Rewriting a path inside an ignore rule silently
-  breaks the rule, so its patterns are kept name-free by hand instead
-  (`skills/*-style/`, `hooks/_archived/*-ship-guard.js`).
-
-## Excluded: the personal layer
-
-- **`SYSTEM_CHANGELOG.md`** — a 256 KB session-by-session engineering journal. Useful
-  to its author, but it is a record *of a person*: client names, private project
-  post-mortems, and personal working preferences. Docs here still tell you to log
-  changes to `SYSTEM_CHANGELOG.md`, which is the right convention — you just keep
-  your own. `examples/SYSTEM_CHANGELOG.md` shows the format.
-- **Personal coding-style skills** (`skills/*-style*`, 4 of them) — real name, school,
-  course codes, and one person's comment voice. This is why
-  `skills/ACTIVE-DIRECTORY.md`, `skills/ACTIVE-PAGE-3-native-crossplatform.md`, and
-  `REFERENCE.md` list "Personal Style" skills you won't find in `skills/`. The
-  *pattern* is very much worth copying — a skill that encodes your own conventions so
-  generated code sounds like you — but the contents were specific to one person.
-- **`systems/coursework/`** (`SYS-EDU`) — a capability system for one person's
-  university deliverables. The other four capability systems (`full-stack`, `app-dev`,
-  `design-ui`, `atlas-meta`) are general and ship intact.
-- An archived ship-guard hook under `hooks/_archived/` written for a private project.
-- **The contents of the runtime state directories** — session graphs, task lists,
-  telemetry, caches, the operational knowledge graph. The directories themselves are
-  part of the system and are fully documented in [`RUNTIME-STATE.md`](RUNTIME-STATE.md),
-  with format templates (`atlas-kg/SCHEMA.md`, `proposals/TEMPLATE.md`) so you can
-  populate your own. They are created on demand, so nothing needs setting up by hand.
-- `_archived/` knowledge-consolidation tarballs, and `bin/claudio`, a Windows binary
-  with personal paths compiled in.
-
-## Excluded: not ours to redistribute
-
-- `plugins/marketplaces/`, `plugins/cache/` — third-party plugin code. Install these
-  through Claude Code's own plugin marketplace instead.
-- `skills/_external/` — a third-party repo clone carrying its own `.git`.
-- `mcp-servers/**/node_modules/` — vendored dependency trees. The one MCP server
-  original to this repo, `mcp-servers/local-agent/`, **does** ship as source; install
-  its deps with `npm install --prefix mcp-servers/local-agent`.
-- 29 ecosystem skills that are **symlinks** into `~/.agents/skills/` (Expo, Vercel,
-  Swift, Android, and similar), listed in `skills/SYMLINKS.md` rather than vendored.
-  A naive `cp -r` from a live install **dereferences** those symlinks and silently
-  pulls the third-party trees in, so `.gitignore` names each one as a guard.
-
-Third-party attribution inside vendored skills is preserved verbatim — the scrubber
-only removes the maintainer's own identifiers, never an upstream author's.
-
-## Counts
-
-Component counts in `SYSTEM_VERSION.md` and the README badges describe the **live**
-system, so they read higher than what you can count here. The authoritative live
-numbers come from `cache/system-ground-truth.json`, which is not published.
+Credits for what is included are in each skill's `NOTICE.md` and in [`INSTALLED.md`](INSTALLED.md).

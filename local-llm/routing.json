@@ -1,0 +1,158 @@
+{
+  "generated_at": "2026-12-12T17:00:56.210Z",
+  "num_ctx": 16384,
+  "note": "best model per task by golden-set score; the previous pick stays unless a challenger passes 2+ more cases; a new or dropped pick prefers, among models tied on score, one already used by another task, then the lowest mean latency per case (cold load included). Consumers: mcp-servers/local-agent (task with no explicit model), scripts/crun.js (digest-command), scripts/digest-worker.js (summarize-file), scripts/draft-commit.js (draft-commit).",
+  "tasks": {
+    "answer-doc": {
+      "model": "qwen3.5:4b",
+      "score": "9/12",
+      "rate": 0.75,
+      "latency_ms": 5746,
+      "candidates": [
+        {
+          "model": "qwen2.5:7b",
+          "score": "10/12",
+          "latency_ms": 18156
+        },
+        {
+          "model": "qwen3.5:4b",
+          "score": "9/12",
+          "latency_ms": 5746
+        },
+        {
+          "model": "gemma4:e4b-it-qat",
+          "score": "9/12",
+          "latency_ms": 13948
+        }
+      ]
+    },
+    "classify": {
+      "model": "qwen2.5:7b",
+      "score": "16/16",
+      "rate": 1,
+      "latency_ms": 3359,
+      "candidates": [
+        {
+          "model": "qwen2.5:7b",
+          "score": "16/16",
+          "latency_ms": 3359
+        },
+        {
+          "model": "qwen3.5:2b",
+          "score": "14/16",
+          "latency_ms": 2282
+        },
+        {
+          "model": "qwen3.5:4b",
+          "score": "14/16",
+          "latency_ms": 2574
+        }
+      ]
+    },
+    "describe-snippet": {
+      "model": "qwen2.5:7b",
+      "score": "5/8",
+      "rate": 0.625,
+      "latency_ms": 10061,
+      "candidates": [
+        {
+          "model": "qwen2.5:7b",
+          "score": "5/8",
+          "latency_ms": 10061
+        },
+        {
+          "model": "qwen2.5-coder:7b",
+          "score": "4/8",
+          "latency_ms": 16061
+        }
+      ]
+    },
+    "digest-command": {
+      "model": "qwen3.5:2b",
+      "score": "8/10",
+      "rate": 0.8,
+      "latency_ms": 15968,
+      "candidates": [
+        {
+          "model": "qwen3.5:2b",
+          "score": "8/10",
+          "latency_ms": 15968
+        },
+        {
+          "model": "qwen2.5:7b",
+          "score": "7/10",
+          "latency_ms": 39918
+        },
+        {
+          "model": "qwen2.5-coder:7b",
+          "score": "5/10",
+          "latency_ms": 45843
+        }
+      ]
+    },
+    "draft-commit": {
+      "model": "qwen2.5:7b",
+      "score": "7/8",
+      "rate": 0.875,
+      "latency_ms": 15626,
+      "candidates": [
+        {
+          "model": "qwen2.5:7b",
+          "score": "7/8",
+          "latency_ms": 15626
+        },
+        {
+          "model": "qwen2.5-coder:7b",
+          "score": "5/8",
+          "latency_ms": 12621
+        }
+      ]
+    },
+    "extract-fields": {
+      "model": "gemma4:e4b-it-qat",
+      "score": "12/12",
+      "rate": 1,
+      "latency_ms": 4306,
+      "candidates": [
+        {
+          "model": "gemma4:e4b-it-qat",
+          "score": "12/12",
+          "latency_ms": 4306
+        },
+        {
+          "model": "qwen3.5:4b",
+          "score": "9/12",
+          "latency_ms": 3553
+        },
+        {
+          "model": "qwen2.5:7b",
+          "score": "7/12",
+          "latency_ms": 4636
+        }
+      ]
+    },
+    "summarize-file": {
+      "model": "gemma4:e4b-it-qat",
+      "score": "10/12",
+      "rate": 0.833,
+      "latency_ms": 14038,
+      "candidates": [
+        {
+          "model": "gemma4:e4b-it-qat",
+          "score": "10/12",
+          "latency_ms": 14038
+        },
+        {
+          "model": "qwen3.5:4b",
+          "score": "7/12",
+          "latency_ms": 12044
+        },
+        {
+          "model": "qwen2.5:7b",
+          "score": "6/12",
+          "latency_ms": 14289
+        }
+      ]
+    }
+  }
+}

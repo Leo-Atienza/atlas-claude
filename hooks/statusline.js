@@ -70,18 +70,37 @@ readStdin((data) => {
   }
 
   const ctx = buildContextBar(remaining, session);
-  const task = findCurrentTask(session);
   const calls = getCallCount(session);
   const dirname = path.basename(dir);
   const sys = getActiveSystem(dir);
   const sysSeg = sys ? ` \u2502 \x1b[2m\u25c6 ${sys}\x1b[0m` : '';
+  const rate = buildRateSegment(data.rate_limits);
 
-  if (task) {
-    process.stdout.write(`\x1b[2m${model}\x1b[0m \u2502 \x1b[1m${task}\x1b[0m \u2502 \x1b[2m${dirname}\x1b[0m${sysSeg}${ctx}${calls}`);
-  } else {
-    process.stdout.write(`\x1b[2m${model}\x1b[0m \u2502 \x1b[2m${dirname}\x1b[0m${sysSeg}${ctx}${calls}`);
-  }
+  process.stdout.write(`\x1b[2m${model}\x1b[0m \u2502 \x1b[2m${dirname}\x1b[0m${sysSeg}${ctx}${calls}${rate}`);
 });
+
+// Usage windows: `rate_limits` appears only for claude.ai Pro/Max and only after the first API
+// response; each window can be absent. Also written to cache/rate-limits.json so
+// open-ended-scope-guard can warn before a fan-out. Idea from claude-unlimited's quota alerts
+// (MIT, 2026-10-19); its account rotation is refused.
+function buildRateSegment(rl) {
+  if (!rl || typeof rl !== 'object') return '';
+  const snapshot = { ts: Date.now() };
+  const parts = [];
+  for (const [key, label] of [['five_hour', '5h'], ['seven_day', '7d']]) {
+    const w = rl[key];
+    if (!w || typeof w.used_percentage !== 'number') continue;
+    const pct = Math.round(w.used_percentage);
+    snapshot[key] = { pct, resets_at: w.resets_at || null };
+    const at = w.resets_at ? new Date(w.resets_at * 1000) : null;
+    const reset = !at ? '' : key === 'five_hour' ? ` \u21bb${at.toTimeString().slice(0, 5)}` : ` \u21bb${at.toDateString().slice(0, 3)}`;
+    const color = pct >= 80 ? '\x1b[31m' : pct >= 60 ? '\x1b[33m' : '\x1b[2m';
+    parts.push(`${color}${label} ${pct}%${reset}\x1b[0m`);
+  }
+  if (!parts.length) return '';
+  writeJsonSafe(path.join(paths.cache, 'rate-limits.json'), snapshot);
+  return ` \u2502 ${parts.join(' ')}`;
+}
 
 // Active Capability System for this CWD (cache/active-system-<slug>.json,
 // written by /system:activate). Persistent visual cue \u2014 fail-open.
@@ -123,52 +142,6 @@ function buildContextBar(remaining, session) {
     return ` \x1b[38;5;208m${bar} ${used}%\x1b[0m`;
   }
   return ` \x1b[5;31m${bar} ${used}%\x1b[0m`;
-}
-
-function findCurrentTask(session) {
-  if (!session) return '';
-  const todosDir = path.join(paths.claude, 'todos');
-  if (!fs.existsSync(todosDir)) return '';
-
-  const MAX_FILES = 100; // Bound the scan to prevent latency on bloated dirs
-
-  try {
-    const allFiles = fs.readdirSync(todosDir)
-      .filter(f => f.endsWith('.json'))
-      .slice(0, MAX_FILES);
-
-    // Try strict match first (session prefix + agent pattern)
-    let files = allFiles
-      .filter(f => f.startsWith(session) && f.includes('-agent-'))
-      .map(f => {
-        try { return { name: f, mtime: fs.statSync(path.join(todosDir, f)).mtime }; }
-        catch (_) { return null; }
-      })
-      .filter(Boolean)
-      .sort((a, b) => b.mtime - a.mtime);
-
-    // Fallback: partial session ID match (first 8 chars)
-    if (files.length === 0 && session.length >= 8) {
-      const prefix = session.substring(0, 8);
-      files = allFiles
-        .filter(f => f.includes(prefix))
-        .map(f => {
-          try { return { name: f, mtime: fs.statSync(path.join(todosDir, f)).mtime }; }
-          catch (_) { return null; }
-        })
-        .filter(Boolean)
-        .sort((a, b) => b.mtime - a.mtime);
-    }
-
-    if (files.length === 0) return '';
-
-    const todos = readJsonSafe(path.join(todosDir, files[0].name), []);
-    const inProgress = todos.find(t => t.status === 'in_progress');
-    return inProgress?.content || '';
-  } catch (err) {
-    process.stderr.write(`[ATLAS] findCurrentTask failed: ${err.code || err.message}\n`);
-    return '';
-  }
 }
 
 function getCallCount(session) {

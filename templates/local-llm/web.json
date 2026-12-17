@@ -1,0 +1,13 @@
+{
+  "_comment": "Project override for the ATLAS local-LLM pipeline (written by /new-web). Merged over ~/.claude/config/local-llm.default.json: `digest.commands` are the chatty commands context-guard advises wrapping in `crun`, `digest.globs` the read paths worth pre-digesting. Delete a key to fall back to the global default; delete the file to opt out entirely.",
+  "digest": {
+    "commands": [
+      "npm test", "npm run test", "pnpm test", "bun test", "npx vitest", "vitest", "npx playwright test",
+      "npm run build", "pnpm build", "bun run build", "next build", "vite build", "tsc", "npx tsc",
+      "npm run lint", "npx eslint", "eslint", "npx next lint",
+      "npm audit", "pnpm audit",
+      "git diff", "git log -p", "vercel logs", "tail -n"
+    ],
+    "globs": ["docs/**", "logs/**", "*.log", "CHANGELOG*", "**/*.jsonl", "**/*.csv", "public/**/*.svg"]
+  }
+}

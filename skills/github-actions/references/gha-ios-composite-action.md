@@ -13,7 +13,7 @@ Composite action template for building React Native iOS simulator apps in GitHub
 1. Create `.github/actions/github-actions/ios-build/action.yml`.
 2. Copy the template below.
 3. Set your app `scheme` and optional `configuration`.
-4. Use `actions/upload-artifact@v4` outputs (`artifact-id`, `artifact-url`).
+4. Use `actions/upload-artifact@v7` outputs (`artifact-id`, `artifact-url`).
 5. Download later by ID (REST) or by run/name (`gh run download`).
 
 ## When to Use
@@ -208,7 +208,7 @@ runs:
 
     - name: Upload artifact
       id: upload
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v7
       with:
         name: ${{ steps.names.outputs.artifact_name }}
         path: ${{ steps.simulator.outputs.artifact_path }}

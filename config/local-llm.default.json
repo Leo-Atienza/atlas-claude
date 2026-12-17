@@ -1,0 +1,34 @@
+{
+  "_comment": "ATLAS v10.16 — the ONE place the local-LLM pipeline reads its defaults. Every caller (mcp-servers/local-agent, hooks/lib/ollama.js, scripts/local-llm-warm.js, hooks/session-transcript-log.py, scripts/morning-brief.js, local-llm/evals/run-evals.mjs, scripts/crun.js, scripts/digest-worker.js) loads this file, then merges a project's optional .claude/local-llm.json over it (shallow per top-level key; arrays replace). Projects without the file get exactly these values, so a new project needs nothing.",
+  "_num_ctx_note": "Measured 2026-09-05 (Ollama 0.33.3, 4 GB laptop GPU): Ollama sizes the KV cache to the model's NATIVE context when num_ctx is unset — qwen3.5:2b at 262144 = 5.6 GB resident, 73% CPU, 2170 ms per 1-token call warm; at 8192 or 16384 = 3.0 GB, 74 ms. Ollama also RELOADS the model (8-9 s) on ANY num_ctx change, in either direction, so the value must be the same everywhere: engine, hooks, warm-up, and OLLAMA_CONTEXT_LENGTH on the server. 16384 chosen over 8192 because it costs nothing on the 2B (76 vs 74 ms) and ~nothing on the 7B (113 vs 120 ms) while covering ~50 KB of input without a raise. The engine auto-raises to max_num_ctx for a longer input (one reload, unavoidable) and flags input_truncated past that.",
+  "num_ctx": 16384,
+  "max_num_ctx": 32768,
+  "keep_alive": "60m",
+  "models": {
+    "classifier": "qwen3.5:2b",
+    "worker": "qwen2.5:7b",
+    "long_doc": "qwen3.5:4b",
+    "coder": "qwen2.5-coder:7b",
+    "vision": "qwen3.5:4b",
+    "embed": "embeddinggemma:300m"
+  },
+  "_long_doc_note": "2026-11-06 (audit F30): long_doc was gemma4:e4b-it-qat, whose breaker tripped on 2026-10-26; the audit's 0/4, 0/3, 0/4 on the summarize-file / extract-fields / answer-doc goldens were breaker-era skips, and the 2026-11-06 06:58Z routing run scored it 3/3, 4/4, 4/4. qwen3.5:4b (3.4 GB, fits the card; gemma4 is 7.1 GB resident) scores 3/3 summarize-file and 4/4 answer-doc there; the long_doc choice is the user's call (SYSTEM_CHANGELOG [10.31.0]). Re-run local-llm/evals/run-evals.mjs --routing before changing it again.",
+  "_warm_note": "Measured 2026-09-05: the desktop already holds ~3.2 GB of the 4 GB card, so loading the 7B evicts the 2B and vice versa (8–10 s reload each way) — two models never stay warm together here. Warm the ONE model the pipeline leans on (crun digests, pre-digests, draft-commit, files: summaries); the classifier loads on demand when a caller asks for it.",
+  "warm": ["qwen2.5:7b"],
+  "files_max_bytes": 204800,
+  "_pre_digest_note": "2026-11-14 (audit #1/#2): pre_digest false = a large Read is still logged as a candidate, but not queued for scripts/digest-worker.js. Nothing reads cache/digests/<sha1>.md since the v10.31 injection was removed (F21), and the worker stopped 1164 times in 7 d because its routed model (qwen3.5:4b) is never the warm one (qwen2.5:7b). Set true only together with a reader.",
+  "digest": {
+    "pre_digest": false,
+    "min_lines": 40,
+    "min_bytes": 6144,
+    "commands": [
+      "npm test", "npm run test", "pnpm test", "bun test", "yarn test", "npx jest", "npx vitest", "vitest", "jest",
+      "pytest", "python -m pytest", "cargo test", "go test", "dotnet test",
+      "flutter test", "flutter analyze", "./gradlew", "gradlew", "gradle", "mvn", "xcodebuild",
+      "npm run build", "pnpm build", "bun run build", "next build", "vite build", "tsc", "cargo build", "flutter build",
+      "npm audit", "pnpm audit", "eslint", "npx eslint", "ruff", "dart analyze",
+      "git diff", "git log -p", "docker build", "docker compose logs", "tail -n"
+    ],
+    "globs": ["docs/**", "logs/**", "*.log", "CHANGELOG*", "**/*.jsonl", "**/*.csv"]
+  }
+}

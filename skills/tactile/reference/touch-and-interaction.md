@@ -179,4 +179,4 @@ Pick one icon system (SF Symbols, Material Symbols, or a single custom set) and 
 - `accessibilityRole` + `Label` on every interactive, `accessibilityState` for dynamic state — **AR-T04**.
 - One icon system, one fill state per screen.
 
-Walk the full review with the SK-126 [CHECKLIST.md](../../mobile-app-design/CHECKLIST.md) — items 15 (touch targets), 16 (segmented thumb), 17 (press feedback), 19–20 (a11y role/label + state) are this page's source. Do not duplicate the checklist; reference it.
+Walk the full review with [review-checklist.md](review-checklist.md) — items 15 (touch targets), 16 (segmented thumb), 17 (press feedback), 19–20 (a11y role/label + state) are this page's source. Do not duplicate the checklist; reference it.

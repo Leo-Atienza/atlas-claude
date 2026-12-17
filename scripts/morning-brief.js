@@ -22,10 +22,17 @@ const { execFileSync } = require('child_process');
 const HOME = os.homedir();
 const INBOX = path.join(HOME, 'Documents', 'Wiki', 'wiki', 'personal', 'suggestions.md');
 const TASK_CACHE = path.join(HOME, '.claude', 'cache', 'scheduled-tasks-latest.json');
+// v10.22: each task's last step writes its outcome here (scripts/task-outcome.js).
+const OUTCOMES = path.join(HOME, '.claude', 'logs', 'scheduled-outcomes.jsonl');
+const SELF = 'daily-morning-brief'; // still running while it gathers: no outcome yet
 const HOT = path.join(HOME, 'Documents', 'Wiki', 'wiki', 'hot.md');
 const INGEST_SCRIPT = path.join(HOME, '.claude', 'scripts', 'wiki-ingest-pending.js');
 const OLLAMA_BASE = process.env.OLLAMA_BASE_URL || 'http://localhost:11434';
 const MODEL = process.env.ATLAS_OLLAMA_DEEP_MODEL || 'qwen2.5:7b';
+// v10.16: same num_ctx / keep_alive as every other caller (Ollama reloads the
+// model on any num_ctx change — config/local-llm.default.json is the one value).
+let LLM_CFG = { num_ctx: 16384, keep_alive: '60m' };
+try { LLM_CFG = require('../hooks/lib/local-llm-config').loadLocalLlmConfig(); } catch { /* fallback literals */ }
 const DRY = process.argv.includes('--dry');
 const START = '<!-- morning-brief:start -->';
 const END = '<!-- morning-brief:end -->';
@@ -34,14 +41,32 @@ const MAX_LLM_LINES = 14;
 
 function today() { return new Date().toISOString().slice(0, 10); }
 
+// Latest outcome row per task; a missing or unreadable log means no outcomes.
+function lastOutcomes() {
+  const last = {};
+  try {
+    for (const l of fs.readFileSync(OUTCOMES, 'utf8').split('\n')) {
+      try { const o = JSON.parse(l); last[o.task] = o; } catch {}
+    }
+  } catch {}
+  return last;
+}
+
 function gather() {
   const g = { overnight: [], ingest: 'unknown', openSuggestions: 0, recentWiki: [] };
   try {
     const j = JSON.parse(fs.readFileSync(TASK_CACHE, 'utf8'));
     const cutoff = Date.now() - 24 * 3600 * 1000;
+    const last = lastOutcomes();
     for (const t of j.tasks || []) {
-      if (t.lastRunAt && Date.parse(t.lastRunAt) > cutoff) g.overnight.push(t.taskId);
+      if (t.taskId === SELF || !t.lastRunAt || Date.parse(t.lastRunAt) <= cutoff) continue;
+      // An outcome older than the run belongs to an earlier run: this one never reported.
+      const o = last[t.taskId];
+      g.overnight.push(o && Date.parse(o.ts) >= Date.parse(t.lastRunAt)
+        ? `${t.taskId} ${o.status}${o.why ? ` (${o.why})` : ''}`
+        : `${t.taskId} NO OUTCOME (ran, recorded no result)`);
     }
+    g.overnight.sort((a, b) => / (FAILED|NO OUTCOME)/.test(b) - / (FAILED|NO OUTCOME)/.test(a));
   } catch {}
   try {
     g.ingest = execFileSync('node', [INGEST_SCRIPT], { timeout: 15000 }).toString().split('\n')[0].trim();
@@ -58,12 +83,16 @@ function gather() {
 }
 
 async function composeLLM(g) {
-  const prompt = `You are the ATLAS sous-chef writing the user's morning brief. Output PLAIN TEXT bullet lines only ("- " prefix), max ${MAX_LLM_LINES} lines total, no markdown headers, no preamble, no closing line. Three sections in order, each introduced by a single bullet: overnight results, ingest backlog, suggested focus for today (1-2 concrete items inferred from the recent wiki activity). Be terse and specific. Data: ${JSON.stringify(g)}`;
+  const prompt = `You are the ATLAS sous-chef writing the user's morning brief. Output PLAIN TEXT bullet lines only ("- " prefix), max ${MAX_LLM_LINES} lines total, no markdown headers, no preamble, no closing line. Three sections in order, each introduced by a single bullet: overnight results, ingest backlog, suggested focus for today (1-2 concrete items inferred from the recent wiki activity). For overnight results, give every task in the order given, with its status word exactly as in the data (OK, SKIPPED, FAILED, NO OUTCOME) and its reason. Be terse and specific. Data: ${JSON.stringify(g)}`;
   const res = await fetch(`${OLLAMA_BASE}/api/generate`, {
     method: 'POST',
     headers: { 'content-type': 'application/json' },
-    body: JSON.stringify({ model: MODEL, prompt, stream: false, options: { temperature: 0.3, num_predict: 320 } }),
-    signal: AbortSignal.timeout(25000),
+    body: JSON.stringify({ model: MODEL, prompt, stream: false, keep_alive: LLM_CFG.keep_alive, options: { temperature: 0.3, num_predict: 320, num_ctx: LLM_CFG.num_ctx } }),
+    // 90s, not 25s: this runs unattended at 07:30 when the model is COLD. Loading
+    // qwen2.5:7b (~4.7GB) off disk and generating routinely exceeded 25s, so the
+    // brief silently fell back to plain text every morning while Ollama was fine
+    // (warm run: ~12s). Nothing is waiting on this task, so the timeout is cheap.
+    signal: AbortSignal.timeout(90000),
   });
   if (!res.ok) throw new Error(`ollama http ${res.status}`);
   const text = ((await res.json()).response || '').replace(/—/g, '-').replace(/```[\s\S]*?```/g, '');
@@ -72,12 +101,13 @@ async function composeLLM(g) {
   return lines;
 }
 
-function composeFallback(g) {
+function composeFallback(g, reason) {
   return [
     `- Overnight: ${g.overnight.length ? g.overnight.join(', ') : 'no scheduled tasks ran in the last 24h'}`,
     `- ${g.ingest}`,
     `- Open suggestions in inbox: ${g.openSuggestions}`,
-    '- (Ollama unavailable - plain fallback brief)',
+    // Name the reason. A bare "Ollama unavailable" hid a plain timeout for weeks.
+    `- (Ollama unavailable: ${reason || 'unknown'} - plain fallback brief)`,
   ];
 }
 
@@ -97,7 +127,7 @@ function writeBrief(lines) {
 (async () => {
   const g = gather();
   let lines, mode = 'ollama';
-  try { lines = await composeLLM(g); } catch { lines = composeFallback(g); mode = 'fallback'; }
+  try { lines = await composeLLM(g); } catch (e) { lines = composeFallback(g, e && e.message); mode = 'fallback'; }
   if (DRY) { console.log([`**Morning brief — ${today()}** (${mode}, dry run)`, ...lines].join('\n')); return; }
   writeBrief(lines);
   console.log(`brief written (${mode}, ${lines.length} lines)`);

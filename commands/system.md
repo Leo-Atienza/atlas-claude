@@ -22,7 +22,7 @@ Parse the argument:
 
 **`list`** (or no argument):
 1. `cat ~/.claude/systems/registry.json` — print a table: name · id · domain · status · when_to_use.
-2. Slug the CWD (`node -e "console.log(require(process.env.HOME ? process.env.HOME + '/.claude/hooks/lib/slug' : '~/.claude/hooks/lib/slug').cwdSlug(process.cwd()))"` — on Windows use `os.homedir()`; canonical helper, never hand-compute) and check `~/.claude/cache/active-system-<slug>.json`. Mark the active system in the table.
+2. Slug the CWD (`node -e "console.log(require(require('os').homedir() + '/.claude/hooks/lib/slug').cwdSlug(process.cwd()))"` — on Windows use `os.homedir()`; canonical helper, never hand-compute) and check `~/.claude/cache/active-system-<slug>.json`. Mark the active system in the table.
 3. Mention: activate with `/system:activate <name>`, create with `/system:new <name>`.
 
 **`show <name>`:**

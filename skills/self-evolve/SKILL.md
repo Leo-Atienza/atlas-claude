@@ -1,6 +1,6 @@
 ---
 name: self-evolve
-description: "Detect capability gaps and autonomously create skills, add free MCP servers, or organize agent teams. Trigger when: a task requires tools you don't have, a workflow pattern repeats 3+ times, a tool call fails because the capability is missing, or the user says 'there should be a skill for this' or 'can you learn to do X'. Always ask before adding external MCP servers."
+description: "Detect capability gaps and autonomously create skills, add free MCP servers, or organize agent teams. Trigger when a task needs tools you lack, a workflow repeats 3+ times, a tool call fails for a missing capability, or the user says \"there should be a skill for this\" / \"can you learn to do X\". Ask before adding external MCP servers."
 auto-generated: false
 ---
 
@@ -13,7 +13,7 @@ The system's meta-skill. When Claude detects it lacks a capability needed for th
 Activate self-evolve when ANY of these occur:
 
 1. **Missing tool**: A task requires an integration or tool that isn't available (e.g., "connect to Jira" but no Jira MCP)
-2. **Repeated pattern**: The same multi-step workflow has been executed 3+ times across sessions — check `~/.claude/logs/failures.jsonl` and `<your-vault-path>/wiki/engineering/_index.md` for patterns
+2. **Repeated pattern**: The same multi-step workflow has been executed 3+ times across sessions — check `~/.claude/logs/failures.jsonl` and `~/Documents/Wiki/wiki/engineering/_index.md` for patterns
 3. **Explicit request**: User says "can you learn to do X", "there should be a skill for this", "add a tool for X"
 4. **Tool failure**: A tool call fails because the capability doesn't exist, not because of a bug
 5. **Inefficiency signal**: Claude catches itself doing >5 manual steps that could be automated
@@ -21,6 +21,8 @@ Activate self-evolve when ANY of these occur:
 ## Decision Tree
 
 **Step 0 — check the parked-capabilities registry FIRST:** `INSTALLED.md` § "Parked capabilities" holds pre-vetted, license-checked, install-ready capabilities with explicit adoption triggers (local image gen via ComfyUI, local TTS via OmniVoice, crawl4ai-as-MCP, MCP-description compression, no-code scrapers, local video gen). If the detected gap matches a row, propose THAT (install + register only — the research is done, don't redo it). Same file records outright-rejected tools — don't re-research those either.
+
+**Step 0b — before creating ANY skill (v10.33):** search skills.sh with `find-skills` (Find branch). An existing skill that passes its vet beats writing a new one. A `SKILL GAP` line from the skill-gap hook means that search already ran for the prompt's topic: start from its candidates.
 
 ```
 ┌─ Is the gap about a TOOL or INTEGRATION?
@@ -87,6 +89,8 @@ Activate self-evolve when ANY of these occur:
 
 ## Skill Creation Protocol
 
+0. **Promotion gate** (v10.22; self-learning-skills' promotion rule, Kulaxyz/self-learning-skills, MIT, re-implemented): a learning becomes a skill only when it has all three: (a) a check that passed this session (command and result), (b) the named failure it prevents, (c) at least one approach that was tried and ruled out, with why. Write all three into the skill's "When to Use" section. Missing any → record it as a tentative note through `/remember` instead, and stop here.
+
 1. **Template**: Read `~/.claude/skills/self-evolve/templates/skill-template.md`
 
 2. **Write**: Create `~/.claude/skills/{name}/SKILL.md` with:
@@ -97,7 +101,7 @@ Activate self-evolve when ANY of these occur:
    - Step-by-step "Process" section
    - Expected "Output Format"
 
-3. **Register** (v8.14: REGISTRY.md never existed — real surfaces below, same set skill-vet SK-140 uses):
+3. **Register** (v8.14: REGISTRY.md never existed — real surfaces below, same set find-skills SK-140 uses):
    - `skills/ACTIVE-DIRECTORY.md` — add the `| SK-NNN | {name} | {purpose} | skills/{name}/SKILL.md |` row + bump the header total (next free SK number = last entry + 1)
    - `SYSTEM_VERSION.md` — `Skills (in ACTIVE-DIRECTORY)` row count
    - `ARCHITECTURE.md` + `REFERENCE.md` + README badges — count mentions (the `skill-counts` validator cross-checks all surfaces; run `node scripts/system-doctor.js` after)

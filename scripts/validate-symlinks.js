@@ -6,11 +6,15 @@
  * resolves to an existing target. Catches drift when ~/.agents/skills/
  * upstream changes without our SYMLINKS.md catching up.
  *
- * Reads the table inside SYMLINKS.md, extracts each `<name>` row,
+ * Reads the "## Linked Skills" list inside SYMLINKS.md, extracts each name,
  * and confirms `~/.claude/skills/<name>` is a symlink that points
- * to an existing path.
+ * to an existing path. It also enumerates the links actually on disk
+ * (lstat): a link missing from the list is reported as `unregistered`
+ * and checked too — until 2026-11-06 only listed names were checked, so
+ * four live links (teach, codebase-design, diagnosing-bugs,
+ * writing-for-agents) had no guard at all (audit F5).
  *
- * Exit 0 = clean. Exit 1 = broken symlinks found.
+ * Exit 0 = clean. Exit 1 = a broken or unregistered symlink.
  */
 
 'use strict';
@@ -67,15 +71,22 @@ function main() {
   }
   const text = fs.readFileSync(SYMLINKS_FILE, 'utf8');
   const names = extractSymlinkNames(text);
-  const results = names.map(checkSymlink);
-  const broken = results.filter(r => r.broken || !r.isSymlink || !r.exists);
+  let onDisk = [];
+  try {
+    onDisk = fs.readdirSync(SKILLS_DIR, { withFileTypes: true }).filter(e => e.isSymbolicLink()).map(e => e.name);
+  } catch { /* unreadable skills dir → every listed name reports no-entry below */ }
+  const unregistered = onDisk.filter(n => !names.includes(n)).sort();
+  const results = [...names, ...unregistered].map(checkSymlink);
+  // This copy lists skills you install yourself, so a missing one, or one installed as a plain folder, is fine.
+  const broken = results.filter(r => r.broken);
 
   // Honesty guard (KNOWLEDGE-144): SYMLINKS.md exists to list links — extracting zero
   // names means parser/format drift, not a clean system. Never trivially pass on ∅.
   const result = {
     ok: broken.length === 0 && names.length > 0,
-    counts: { listed: names.length, broken: broken.length },
+    counts: { listed: names.length, on_disk: onDisk.length, unregistered: unregistered.length, broken: broken.length },
     broken,
+    unregistered,
     ...(names.length === 0 ? { reason: 'extracted 0 names from SYMLINKS.md — parser/format drift' } : {}),
     source: SYMLINKS_FILE,
   };

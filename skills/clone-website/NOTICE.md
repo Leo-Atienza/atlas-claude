@@ -15,6 +15,8 @@ Vendored into the ATLAS skill system via `skill-vet` (SK-140) on 2026-07-20.
 | `SKILL.md` | `.claude/skills/clone-website/SKILL.md` | frontmatter only: added `license` + `metadata.vendored_from` + `sk_id`, prepended one ATLAS routing note (browser MCP = Claude_Browser; Node-24/scaffold caveat; ethics). Body verbatim (473 lines, 9 guiding principles + phased workflow). |
 | `references/INSPECTION_GUIDE.md` | `docs/research/INSPECTION_GUIDE.md` | verbatim — the extraction checklist the skill references |
 | `LICENSE` | repo-root `LICENSE` | verbatim |
+| `references/framer-and-motion.md` | `.agents/skills/clone-website/references/framer-and-motion.md` @ `ee3f5a2` (v0.6.1) | verbatim (added 2026-10-19, harvest #29) |
+| `SKILL.md` deltas | upstream `SKILL.md` §1, §2, §4 @ `ee3f5a2` | woven 2026-10-19: Pre-Flight 6 (route map), the sample-of-a-rule paragraph in the Interaction Sweep, Phase 5 step 7 (same viewport, scroll position and state). The ATLAS copy is not re-vendored because it carries the routing notes and Phase 6 |
 
 ## Excluded (deliberately not vendored)
 

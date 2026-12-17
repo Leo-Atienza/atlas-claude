@@ -1,0 +1,3 @@
+#!/bin/bash
+# env-safe — inspect an env file without printing values. Thin shim over scripts/env-safe.js (ATLAS v10.25).
+exec node "$HOME/.claude/scripts/env-safe.js" "$@"

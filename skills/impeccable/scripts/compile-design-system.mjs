@@ -3,12 +3,12 @@
  * compile-design-system.mjs — mirror the local web-dev system into a Claude
  * Design system bundle, then push it with the DesignSync tool.
  *
- * THE LOAD-BEARING DESIGN DECISION (the user, 2026-07-22): what gets mirrored is the
+ * THE LOAD-BEARING DESIGN DECISION: what gets mirrored is the
  * RULEBOOK, never a costume. Atelier was deleted because one fixed aesthetic
  * (warm cream + Fraunces) pulled every generation toward the same register no
  * matter the brief. So this compiles:
  *   ✓ the quality floors        — WCAG 2.2 AA, focus, targets, reduced-motion
- *   ✓ the anti-slop constraints — 47 detectors + absolute bans + reflex fonts
+ *   ✓ the anti-slop constraints — 87 detectors + absolute bans + reflex fonts
  *   ✓ the token ARCHITECTURE    — OKLCH, tinted neutrals, semantic roles, one
  *                                 hue knob (a structure, not a look)
  *   ✗ NOT a palette, NOT a type pairing, NOT one design language

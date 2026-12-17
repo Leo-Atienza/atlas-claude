@@ -1,24 +1,26 @@
 {
   "_description": "Machine index of Capability Systems. DERIVED from systems/*/SYSTEM.md frontmatter by scripts/systems-registry.js (also regenerated inline by hooks/system-detect.js when stale). DO NOT HAND-EDIT.",
-  "_updated": "2026-07-24",
+  "_updated": "2026-11-14",
   "systems": {
     "SYS-APP": {
       "name": "app-dev",
       "domain": "native",
       "status": "active",
-      "when_to_use": "React Native / Expo / Flutter / Swift / Android apps — mobile screens, native builds, APK/IPA pipelines.",
+      "when_to_use": "React Native / Expo / Flutter / Swift / Android apps AND Tauri desktop apps — mobile screens, desktop windows, native builds, APK/IPA/installer pipelines.",
       "priority": 40,
       "detect_files": [
         "app.json",
         "eas.json",
         "pubspec.yaml",
         "android/build.gradle",
-        "ios/Podfile"
+        "ios/Podfile",
+        "src-tauri/tauri.conf.json"
       ],
       "detect_packages": [
         "expo",
         "react-native",
-        "@react-native/*"
+        "@react-native/*",
+        "@tauri-apps/*"
       ],
       "companions": [],
       "manifest": "systems/app-dev/SYSTEM.md"

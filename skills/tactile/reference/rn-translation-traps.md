@@ -2,7 +2,7 @@
 
 Things that work fine in CSS / web Figma exports but silently break when you implement them in React Native — read this before translating any glass / layered / iOS-modern design to RN.
 
-This file is tactile's internal home for the same material as the loaded **mobile-app-design (SK-126)** `RN_PITFALLS.md` — it deliberately overlaps it so a tactile build never has to leave the skill to get the fixes. Each trap that has a deterministic detector is tagged with its rule ID from [audit-rules.md](audit-rules.md); the glass-side companion is [glass-and-depth.md](glass-and-depth.md). Targets current Expo / RN: `expo-blur`, `expo-linear-gradient`, `react-native-svg`, `react-native-safe-area-context`, `expo-image`.
+This is the single home for the RN translation traps (the former `mobile-app-design` skill's `RN_PITFALLS.md` was folded into it in v10.56). Each trap that has a deterministic detector is tagged with its rule ID from [audit-rules.md](audit-rules.md); the glass-side companion is [glass-and-depth.md](glass-and-depth.md). Targets current Expo / RN: `expo-blur`, `expo-linear-gradient`, `react-native-svg`, `react-native-safe-area-context`, `expo-image`.
 
 ---
 
@@ -14,7 +14,8 @@ This file is tactile's internal home for the same material as the loaded **mobil
 
 ```tsx
 <View style={cardStyle}>
-  {/* Android needs blurMethod to opt in (default 'none'); SDK 54 = experimentalBlurMethod */}
+  {/* Android: blurMethod opts in (default 'none' = flat panel) AND, on SDK 55+, the content behind
+      must sit in a <BlurTargetView ref={targetRef}> with blurTarget={targetRef} on this BlurView */}
   <BlurView intensity={28} tint={isDark ? 'dark' : 'light'} blurMethod="dimezisBlurView" style={StyleSheet.absoluteFill} />
   <View style={[StyleSheet.absoluteFill, { backgroundColor: 'rgba(255,255,255,0.65)' }]} />
   {children}
@@ -204,7 +205,7 @@ Otherwise `SplashScreen.preventAutoHideAsync()` + `SplashScreen.hideAsync()` fro
 </View>
 ```
 
-For 2-column bento grids with wrap, use `flexWrap: 'wrap'` + `minWidth: '47%'` (or a calculated value) — this is what the Fasting Tracker `bentoGrid` uses.
+For 2-column bento grids with wrap, use `flexWrap: 'wrap'` + `minWidth: '47%'` (or a calculated value) — this is what a two-column bento grid uses.
 
 ## 13. Image sources from remote HTTPS work, but...
 
@@ -233,4 +234,4 @@ For 2-column bento grids with wrap, use `flexWrap: 'wrap'` + `minWidth: '47%'` (
 - Font fallbacks (release fails harder if a font isn't bundled)
 - Image loading (release respects ATS / cleartext rules)
 
-For the Fasting Tracker pattern, the dev-server check is "does the layout work?" — the APK check is "does it actually look right?"
+The dev-server check is "does the layout work?" — the APK check is "does it actually look right?"

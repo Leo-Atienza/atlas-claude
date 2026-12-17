@@ -1,88 +1,39 @@
-# /verified-deploy — Deploy with automatic production verification
-
-Execute a full verified deployment pipeline. Do not stop at push — verify production is healthy.
-
+---
+description: "Deploy a web project and prove production is healthy: pre-flight, commit and push, wait for the deployment, check every endpoint, close with the Verified / Not verified verdict."
 ---
 
-## Step 1 — Pre-flight checks
+# /verified-deploy — Deploy with automatic production verification
 
-Run in parallel:
-1. **Test suite**: Run the full test suite (`npm test` / `npm run test`). Stop entirely if tests fail.
-2. **Code scan**: Check for:
-   - `console.log` statements that should be removed (ignore intentional server logs)
-   - Hardcoded `localhost` URLs
-   - Missing env var references (referenced in code but not in `.env` / `.env.local`)
-   - Uncommented debug code
+Do not stop at push — verify production. The checks themselves live in `skills/ship-verify/SKILL.md`; this command is the order to run them in.
 
-Report any issues. Fix automatically if trivial, ask if ambiguous.
+## Step 1 — Pre-flight
+
+1. `skills/ship-verify/SKILL.md` § B0 (full local build with the output read, test suite, OG-image and CSS-rename checks). Stop if the build or the tests fail.
+2. Code scan: leftover `console.log` (not intentional server logs), hardcoded `localhost` URLs, uncommented debug code. Fix when trivial, ask when ambiguous.
+3. Env vars the code reads but the project does not define: compare the names in the code with `env-safe list` (never read an env file directly — the safety gate denies it, and values must not be printed).
 
 ## Step 2 — Commit and push
 
-1. `git status` — verify what's being committed
-2. Stage relevant files (never stage .env, credentials, secrets)
-3. Write a conventional commit message
-4. Push to the current branch
+As `skills/handoff/SKILL.md` § Step 2: stage by name, `draft-commit.js` message, plain `git push`, never `--force`.
 
-## Step 3 — Wait for deployment
+## Step 3 — Wait for the deployment
 
-**If Vercel MCP is available** (preferred):
-1. Use Vercel MCP to find the latest deployment for the current project
-2. Poll deployment status every 15 seconds until state is `READY` or `ERROR` (max 5 minutes)
-3. On `READY`: extract the deployment URL from the MCP response
-4. On `ERROR`: read build logs via Vercel MCP, report the failure, and stop
-5. Curl the deployment URL — verify HTTP 200
+- **Vercel MCP available (preferred):** find the latest deployment for the project, poll every 15 s until `READY` or `ERROR` (max 5 minutes). On `ERROR` read the build logs, report, stop.
+- **No MCP:** poll the production URL with `curl -sI` every 15 s until the deploy id / commit SHA is the one just pushed (max 5 minutes). A fixed wait proves nothing.
 
-**Fallback** (no Vercel MCP):
-1. Wait 90 seconds for hosting to deploy
-2. Curl the production URL — verify HTTP 200
-3. If not 200, wait another 60 seconds and retry once
+## Step 4 — Verify production
 
-## Step 4 — Endpoint verification
+1. `skills/ship-verify/SKILL.md` § B post-flight: HEAD probe, content hash where possible, deploy id / commit SHA matches the local commit.
+2. Every API endpoint the project exposes: one light request (GET for reads, a minimal POST for writes), status 2xx, key fields present. Report as a table: `Endpoint | Status | Response OK | Notes`.
+3. A failure: capture the exact response, compare with local behaviour, fix, restart from Step 1. The same endpoint failing 3 times → stop and report the raw output.
 
-For each API endpoint the project exposes:
-1. Send a lightweight test request (GET for read endpoints, minimal POST for write)
-2. Verify response status is 2xx
-3. Verify response shape matches expected schema (check key fields exist)
-4. Log results:
+## Step 5 — Quality audit (frontend changes, when the Lighthouse MCP is available)
 
-```
-| Endpoint              | Status | Response OK | Notes         |
-|-----------------------|--------|-------------|---------------|
-| GET /                 | 200    | ✓           |               |
-| GET /api/health       | 200    | ✓           |               |
-| POST /api/session     | 200    | ✓           | 3 results     |
-| GET /api/jobs         | 200    | ✓           |               |
-```
+Lighthouse on the deployed URL: Performance, Accessibility, SEO, Best Practices; flag any score below 90 and any critical accessibility violation.
 
-## Step 5 — Handle failures
+## Step 6 — Verdict and handoff
 
-If any endpoint fails:
-1. Capture the exact error/response
-2. Compare local behavior vs production (curl locally if dev server available)
-3. Diagnose the difference
-4. Implement a fix
-5. Restart from Step 1
-
-If the same endpoint fails 3 times, stop and report with all raw output.
-
-## Step 6 — Quality audit (optional)
-
-**If Lighthouse MCP is available**:
-1. Run a Lighthouse audit on the deployed production URL
-2. Report scores: Performance, Accessibility, SEO, Best Practices
-3. Flag any score below 90 as a warning
-4. Flag any critical accessibility violations (axe-core)
-5. Include scores in the handoff doc
-
-Skip this step if the deployment was a backend-only change with no frontend impact.
-
-## Step 7 — Post-deploy handoff
-
-Run `/handoff` to create the session handoff doc, including:
-- What was deployed
-- All endpoints verified
-- Lighthouse scores (if audit was run)
-- Any anomalies observed during verification
+Close with the `Verified:` / `Not verified:` / verdict lines of `skills/ship-verify/SKILL.md` § Step 2 — never omit `Not verified:`. Then run `/handoff` with what was deployed, the endpoint table and the Lighthouse scores.
 
 ---
 

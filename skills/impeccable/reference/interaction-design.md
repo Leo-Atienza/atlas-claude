@@ -17,6 +17,8 @@ Every interactive element needs these states designed:
 
 **The common miss**: Designing hover without focus, or vice versa. They're different. Keyboard users never see hover states.
 
+**Since 2026-09 the eight are a contract, not a table** — every interactive component ships code for all of them, under the five failure modes generalised from AR-55 (no border-width shifts between states · `outline` focus ring never transitioned · matched heights at a 44 px floor · reserved helper slot · three-channel disabled), and proves it with a stacked eight-state preview. The lane, the wrapper and the stamp: [component-scope.md](component-scope.md).
+
 ## Focus Rings: Do Them Right
 
 **Never `outline: none` without replacement.** It's an accessibility violation. Instead, use `:focus-visible` to show focus only for keyboard users:
@@ -193,3 +195,9 @@ Don't rely on gestures as the only way to perform actions.
 ---
 
 **Avoid**: Removing focus indicators without alternatives. Using placeholder text as labels. Touch targets <44x44px. Generic error messages. Custom controls without ARIA/keyboard support.
+
+## Gesture-Driven Interaction (implementation)
+
+For touch/drag UI (drawers, sheets, carousels), use imperative CSS transitions via `element.style` to bypass React re-renders during 60fps gestures. Use pointer capture (`setPointerCapture`) for reliable drag outside element bounds. Apply logarithmic rubber-band dampening (`8 * (Math.log(v + 1) - 2)`) for native iOS over-drag feel. Use velocity-based snap navigation (px/ms threshold ~0.4) for flick gestures. Decouple animation state from JS via data-attribute state machines (`data-mounted`, `data-visible`, `data-removed`). Store computed heights as CSS custom properties to avoid per-frame JS measurement. Use `ReactDOM.flushSync` before `getBoundingClientRect()` to prevent stale layout reads. Always respect `prefers-reduced-motion`.
+
+*(Folded from Anthropic's `frontend-design` skill on 2026-11-05 — the one paragraph impeccable did not already carry.)*

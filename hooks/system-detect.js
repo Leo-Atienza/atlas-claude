@@ -98,29 +98,23 @@ function scoreSystem(cwd, sys, packages) {
   return matched;
 }
 
-function main() {
-  if (!isHookEnabled('system-detect')) return;
-
-  let input = {};
-  if (!EXPLAIN && !process.stdin.isTTY) {
-    try { input = JSON.parse(fs.readFileSync(0, 'utf8')); } catch { /* fail-open */ }
-  }
-  const cwd = input.cwd || process.cwd();
+/** Score the cwd against the active systems. Returns the SYSTEM: line, or null. */
+function detect(cwd, explain = false) {
   const slug = cwdSlug(cwd);
   const markerFile = path.join(CACHE, `active-system-${slug}.json`);
   const throttleFile = path.join(CACHE, `system-detect-${slug}.json`);
 
-  if (!EXPLAIN) {
+  if (!explain) {
     // Cheap exit 2: already activated for this CWD.
-    if (existsSafe(markerFile)) return;
+    if (existsSafe(markerFile)) return null;
     // Cheap exit 3: throttled — skip ALL scoring, not just the message.
     const st = statSafe(throttleFile);
-    if (st && (Date.now() - st.mtimeMs) < THROTTLE_HOURS * 3600 * 1000) return;
+    if (st && (Date.now() - st.mtimeMs) < THROTTLE_HOURS * 3600 * 1000) return null;
   }
 
   const registryFile = path.join(ROOT, 'systems', 'registry.json');
   let registry;
-  try { registry = JSON.parse(fs.readFileSync(registryFile, 'utf8')); } catch { return; }
+  try { registry = JSON.parse(fs.readFileSync(registryFile, 'utf8')); } catch { return null; }
 
   // Staleness guard: any SYSTEM.md newer than registry.json → regenerate inline.
   try {
@@ -142,18 +136,15 @@ function main() {
   const systems = Object.entries(registry.systems || {})
     .filter(([, s]) => s.status === 'active')
     .map(([id, s]) => ({ id, ...s }));
-  if (!systems.length) return;
+  if (!systems.length) return null;
 
   const packages = readPackages(cwd);
   const scored = systems
     .map(s => ({ s, matched: scoreSystem(cwd, s, packages) }))
     .sort((a, b) => (b.matched.length - a.matched.length) || ((b.s.priority || 0) - (a.s.priority || 0)));
 
-  if (EXPLAIN) {
-    for (const { s, matched } of scored) {
-      process.stdout.write(`${s.name} (${s.id}, domain:${s.domain || '—'}): score=${matched.length}${matched.length ? ' — ' + matched.join(', ') : ''}\n`);
-    }
-    return;
+  if (explain) {
+    return scored.map(({ s, matched }) => `${s.name} (${s.id}, domain:${s.domain || '—'}): score=${matched.length}${matched.length ? ' — ' + matched.join(', ') : ''}`).join('\n');
   }
 
   const best = scored[0];
@@ -161,19 +152,41 @@ function main() {
   // AND a recoverable proposal for /system detect / /system activate.
   try {
     fs.mkdirSync(CACHE, { recursive: true });
-    fs.writeFileSync(throttleFile, JSON.stringify({
+    const tmp = `${throttleFile}.tmp.${process.pid}`;   // v10.31 (F23): pid-suffixed temp + rename
+    fs.writeFileSync(tmp, JSON.stringify({
       ts: new Date().toISOString(),
       cwd,
       proposed: best && best.matched.length >= THRESHOLD ? best.s.name : null,
       system_id: best && best.matched.length >= THRESHOLD ? best.s.id : null,
       matched: best ? best.matched : [],
     }, null, 2) + '\n');
+    fs.renameSync(tmp, throttleFile);
   } catch { /* fail-open */ }
 
   if (best && best.matched.length >= THRESHOLD) {
-    process.stdout.write(`SYSTEM: detected ${best.s.domain || best.s.name} project → /system activate ${best.s.name} (matched: ${best.matched.join(', ')})\n`);
+    return `SYSTEM: detected ${best.s.domain || best.s.name} project → /system activate ${best.s.name} (matched: ${best.matched.join(', ')})`;
   }
+  return null;
 }
 
-try { main(); } catch { /* fail-open — a broken detector must never block a session */ }
-process.exit(0);
+/** session-start-router contract (v10.31): null | { context } */
+function run(data) {
+  const line = detect((data && data.cwd) || process.cwd(), false);
+  return line ? { context: line } : null;
+}
+
+module.exports = { run, detect };
+
+if (require.main === module) {
+  try {
+    if (isHookEnabled('system-detect')) {
+      let input = {};
+      if (!EXPLAIN && !process.stdin.isTTY) {
+        try { input = JSON.parse(fs.readFileSync(0, 'utf8')); } catch { /* fail-open */ }
+      }
+      const out = detect(input.cwd || process.cwd(), EXPLAIN);
+      if (out) process.stdout.write(out + '\n');
+    }
+  } catch { /* fail-open — a broken detector must never block a session */ }
+  process.exit(0);
+}

@@ -17,7 +17,6 @@ const { cwdSlug } = require('./slug');
 
 const HOME = os.homedir();
 const HANDOFFS_DIR = path.join(HOME, '.claude', 'handoffs');
-const TODOS_DIR = path.join(HOME, '.claude', 'todos');
 const ACTION_GRAPH = path.join(HOME, '.claude', 'hooks', 'atlas-action-graph.js');
 
 /**
@@ -47,31 +46,6 @@ function readHandoff(cwd) {
 }
 
 /**
- * Read the most recent todo file and classify by status.
- * Returns { in_progress: [], pending: [], completed: [] } (always — fail-open).
- */
-function readTodos() {
-  const result = { in_progress: [], pending: [], completed: [] };
-  if (!fs.existsSync(TODOS_DIR)) return result;
-  try {
-    const files = fs.readdirSync(TODOS_DIR).filter((f) => f.endsWith('.json'));
-    if (files.length === 0) return result;
-    const sorted = files
-      .map((f) => ({ name: f, mtime: fs.statSync(path.join(TODOS_DIR, f)).mtimeMs }))
-      .sort((a, b) => b.mtime - a.mtime);
-    const latest = JSON.parse(fs.readFileSync(path.join(TODOS_DIR, sorted[0].name), 'utf8'));
-    if (!Array.isArray(latest)) return result;
-    for (const t of latest) {
-      const list = result[t.status];
-      if (list) list.push(t.content || t.text || '');
-    }
-  } catch {
-    // ignore — empty classification is the fail-open answer
-  }
-  return result;
-}
-
-/**
  * Action-graph working-set digest for a session ('' when empty/unavailable).
  */
 function getDigest(sessionId, budget = 300) {
@@ -89,4 +63,43 @@ function getDigest(sessionId, budget = 300) {
   }
 }
 
-module.exports = { cwdSlug, readHandoff, readTodos, getDigest, HANDOFFS_DIR, TODOS_DIR };
+const SESSION_END_LOG = path.join(HOME, '.claude', 'logs', 'session-end.jsonl');
+const INJECTED_RE = /^<(system-reminder|task-notification|local-command-stdout|side-sessions-event|ci-monitor-event)\b/;
+
+/** Epoch ms of the newest end-of-session run logged for this session (scripts/session-end.js), 0 when none. */
+function lastSessionEnd(sessionId, logFile = SESSION_END_LOG) {
+  let text = '';
+  try { text = fs.readFileSync(logFile, 'utf8'); } catch { return 0; }
+  let last = 0;
+  for (const row of text.split('\n')) {
+    try {
+      const o = JSON.parse(row);
+      if (o.session === sessionId) last = Math.max(last, Date.parse(o.ts) || 0);
+    } catch { /* skip a torn row */ }
+  }
+  return last;
+}
+
+/**
+ * True when the transcript holds a prompt the user typed after sinceMs (tool results, meta lines and injected
+ * reminders are not prompts). An unreadable transcript counts as true: the callers skip work on false.
+ */
+function promptSince(transcriptPath, sinceMs) {
+  let lines;
+  try { lines = fs.readFileSync(transcriptPath, 'utf8').split('\n'); } catch { return true; }
+  for (let i = lines.length - 1; i >= 0; i--) {
+    let o;
+    try { o = JSON.parse(lines[i]); } catch { continue; }
+    const ts = o && Date.parse(o.timestamp);
+    if (!ts) continue;
+    if (ts <= sinceMs) return false;
+    if (o.type !== 'user' || o.isMeta || o.isSidechain || !o.message) continue;
+    const c = o.message.content;
+    const text = typeof c === 'string' ? c
+      : Array.isArray(c) ? c.filter((b) => b && b.type === 'text' && typeof b.text === 'string').map((b) => b.text).join('\n') : '';
+    if (text.trim() && !INJECTED_RE.test(text.trim())) return true;
+  }
+  return false;
+}
+
+module.exports = { cwdSlug, readHandoff, getDigest, lastSessionEnd, promptSince, HANDOFFS_DIR, SESSION_END_LOG };

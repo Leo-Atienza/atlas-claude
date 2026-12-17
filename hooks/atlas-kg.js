@@ -34,7 +34,7 @@ const TRIPLES_FILE = path.join(KG_DIR, "triples.json");
 let _tripleCounter = 0;
 
 function ensureDir() {
-  if (!fs.existsSync(KG_DIR)) fs.mkdirSync(KG_DIR, { recursive: true });
+  if (!fs.existsSync(KG_DIR)) require('./lib').ensureDir(KG_DIR); // v10.31 F25: lib.js's fail-open mkdir
 }
 
 function loadJSON(filepath) {
@@ -92,6 +92,13 @@ const PREDICATE_TYPE_MAP = {
   pruned_skills_to: { subject: "system", object: "metric" },
   retrieved_in: { subject: "file",     object: "directory" }, // v8.5: session-stop lands top working files here
   bridges_to:   { object: "concept" },                        // v8.5: promoted atlas-kg↔graphify bridges
+  // WP0.4 (2026-12-14): predicates added by hand 11-11..11-24 that left 14 entities "unknown".
+  uses_figma_file:  { subject: "project",      object: "file" },
+  documented_in:    { subject: "concept",      object: "file" },
+  designed_in:      { subject: "component",    object: "file" },
+  has_pr:           { subject: "project",      object: "pull_request" },
+  ats_moved_to:     { subject: "organization", object: "technology" },
+  ats_board_status: { subject: "organization", object: "concept" },
 };
 
 function inferType(predicate, role) {
@@ -259,12 +266,19 @@ function invalidateByPredicate(subject, predicate, ended = null) {
   return invalidated;
 }
 
+// Edges session-stop writes by itself. They are a rolling log, not facts: nothing ever ends them,
+// so prune() (which only looked at valid_to) kept all of them — 1,173 of 1,182 triples on
+// 2026-11-13 (audit #34). They age out by valid_from instead. Days to keep, per predicate.
+const AUTO_TTL_DAYS = { retrieved_in: 30, session_in: 90 };
+
 function prune(maxAgeDays = 30) {
+  const daysAgo = (n) => new Date(Date.now() - n * 86400000).toISOString().slice(0, 10);
   const cutoff = new Date(Date.now() - maxAgeDays * 86400000).toISOString();
   const triples = loadJSON(TRIPLES_FILE);
   let pruned = 0;
   for (const t of Object.values(triples)) {
-    if (t.valid_to && t.valid_to < cutoff.slice(0, 10)) {
+    const ttl = AUTO_TTL_DAYS[t.predicate];
+    if ((t.valid_to && t.valid_to < cutoff.slice(0, 10)) || (ttl && t.valid_from && t.valid_from < daysAgo(ttl))) {
       delete triples[t.id];
       pruned++;
     }
@@ -453,12 +467,22 @@ function stats() {
 
 // ── Compact Summary (for session-start injection) ────────────────────
 
-function compactSummary(maxLines = 10) {
+function compactSummary(maxLines = 10, cwd = "") {
   const recent = recentFacts(14);
   if (recent.length === 0) return "";
 
-  // Only show active (non-ended) facts — ended triples are noise
-  const active = recent.filter((f) => f.current);
+  // Only show active (non-ended) facts — ended triples are noise. retrieved_in is left out:
+  // the hot cache printed beside this block already lists the session's working files.
+  let active = recent.filter((f) => f.current && f.predicate !== "retrieved_in");
+  // v10.31 (audit F22): with a cwd, keep only edges that name this project —
+  // its basename or its path in subject or object. Other projects' retrieved_in
+  // edges were most of KG_RECENT at session start. Nothing matches → nothing printed.
+  if (cwd) {
+    const base = path.basename(cwd).toLowerCase();
+    const full = cwd.replace(/\\/g, "/").toLowerCase();
+    const names = (f) => `${f.subject} ${f.object}`.replace(/\\/g, "/").toLowerCase();
+    active = active.filter((f) => names(f).includes(full) || names(f).split(/[\s/]+/).includes(base));
+  }
   if (active.length === 0) return "";
 
   const lines = ["KG_RECENT:"];
@@ -585,7 +609,7 @@ function cli() {
       break;
     }
     case "summary": {
-      const s = compactSummary();
+      const s = compactSummary(10, flags.cwd || "");
       console.log(s || "Knowledge graph empty.");
       break;
     }
@@ -614,6 +638,7 @@ function cli() {
 // ── Exports (for use by other hooks) ─────────────────────────────────
 
 module.exports = {
+  AUTO_TTL_DAYS,
   addEntity,
   addTriple,
   addTripleUnique,

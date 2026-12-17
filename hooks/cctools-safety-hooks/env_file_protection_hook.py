@@ -95,6 +95,8 @@ def check_env_file_access(command):
                 "  • `env-safe check KEY_NAME` - Check if a specific key exists\n"
                 "  • `env-safe count` - Count variables in the file\n"
                 "  • `env-safe validate` - Check .env file syntax\n"
+                "  • `env-safe shape` - Lengths, PEM lines, keys sharing a value (catches bad pastes)\n"
+                "  • `--dir app --variant local` reads app/.env.local without naming it\n"
                 "  • `env-safe --help` - See all options\n\n"
                 "To modify .env files, please edit them manually outside of Claude Code."
             )

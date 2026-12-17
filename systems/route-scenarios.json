@@ -1,0 +1,43 @@
+{
+  "_description": "Routing regression scenarios for the web and app sub-systems. Each prompt must put at least one `expect` id among the top 3 rows scoring >= the router threshold (hooks/capability-router.js scoreRows over config/capability-index.json). `not` ids must NOT appear in that top 3. `none: true` means no web/app row may be suggested. Run: node systems/route-check.mjs. Triggers are tuned in config/capability-extras.json `overrides`, never here.",
+  "scenarios": [
+    { "system": "web", "prompt": "build me a landing page for a bakery", "expect": ["skill:impeccable"] },
+    { "system": "web", "prompt": "the dashboard looks generic, make it beautiful", "expect": ["skill:impeccable"] },
+    { "system": "web", "prompt": "add login and a database to my nextjs dashboard", "expect": ["skill:next-stack", "skill:better-auth", "skill:drizzle-neon"] },
+    { "system": "web", "prompt": "add sign in with github to the app router project", "expect": ["skill:next-stack", "skill:better-auth"] },
+    { "system": "web", "prompt": "write the drizzle schema and run the migration on neon", "expect": ["skill:next-stack", "skill:drizzle-neon"] },
+    { "system": "web", "prompt": "upgrade next to the latest version", "expect": ["skill:next-stack", "skill:next-upgrade"] },
+    { "system": "web", "prompt": "set up tailwind in this project with dark mode", "expect": ["skill:next-stack", "skill:tailwind-setup"] },
+    { "system": "web", "prompt": "add a chat feature with streaming ai responses", "expect": ["skill:next-stack", "skill:vercel-ai-sdk"] },
+    { "system": "web", "prompt": "write unit tests for this react component", "expect": ["skill:next-stack", "skill:vitest-testing"] },
+    { "system": "web", "prompt": "animate this hero section on scroll", "expect": ["skill:gsap"] },
+    { "system": "web", "prompt": "add a spinning 3d model to the page", "expect": ["skill:threejs"] },
+    { "system": "web", "prompt": "make it look like this figma mockup", "expect": ["skill:design-check"] },
+    { "system": "web", "prompt": "deploy this site to vercel and give me the link", "expect": ["skill:deploy-to-vercel", "command:verified-deploy", "mcp:vercel"] },
+    { "system": "web", "prompt": "is it actually deployed and live now", "expect": ["skill:ship-verify"] },
+    { "system": "web", "prompt": "clone this website for me pixel perfect", "expect": ["skill:clone-website"] },
+    { "system": "web", "prompt": "the page feels slow, check the core web vitals", "expect": ["mcp:lighthouse"] },
+
+    { "system": "app", "prompt": "make a new screen in my expo app", "expect": ["skill:tactile"] },
+    { "system": "app", "prompt": "review this mobile screen against the ios guidelines", "expect": ["skill:tactile"] },
+    { "system": "app", "prompt": "start a new mobile app for tracking habits", "expect": ["command:new-mobile-app", "skill:tactile"] },
+    { "system": "app", "prompt": "release the app to testflight", "expect": ["skill:app-release", "skill:eas-release", "skill:fastlane"] },
+    { "system": "app", "prompt": "push an ota update to the phones with eas", "expect": ["skill:app-release", "skill:eas-release"] },
+    { "system": "app", "prompt": "will apple reject this app at review", "expect": ["skill:app-release", "skill:app-store-review"] },
+    { "system": "app", "prompt": "verify the apk is the new build", "expect": ["skill:ship-verify"] },
+    { "system": "app", "prompt": "create a desktop app with tauri", "expect": ["command:new-desktop-app"], "not": ["archived:SK-088"] },
+    { "system": "app", "prompt": "upgrade react native to the latest version", "expect": ["skill:upgrading-react-native"] },
+    { "system": "app", "prompt": "set up github actions to build the android apk", "expect": ["skill:github-actions"] },
+    { "system": "app", "prompt": "build this android screen in jetpack compose", "expect": ["skill:android-development", "skill:tactile"] },
+    { "system": "app", "prompt": "take a screenshot of the app on the emulator", "expect": ["mcp:mobile"] },
+
+    { "system": "none", "prompt": "fix the typo in the readme file please", "none": true },
+    { "system": "none", "prompt": "take a new screenshot of the settings screen for my notes", "none": true },
+    { "system": "none", "prompt": "check this letter for grammar before i send it tonight", "none": true },
+    { "system": "none", "prompt": "is it actually true that quicksort is slower on sorted input", "none": true },
+    { "system": "none", "prompt": "give me the link to the meeting agenda for this month", "none": true },
+    { "system": "none", "prompt": "summarize the app review comments customers left this week", "none": true },
+    { "system": "none", "prompt": "format the output table so the rows look like this example", "none": true },
+    { "system": "none", "prompt": "summarize what we decided about the budget yesterday", "none": true }
+  ]
+}

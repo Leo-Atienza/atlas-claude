@@ -6,9 +6,11 @@
  *
  * For each candidate (from cache/behavior-signals.json, buckets preference/error-pattern):
  *   - embed its hypothesis, compare (cosine) to existing inferred pages
- *   - >= SIM_THRESHOLD → UPDATE that page (increment evidence_count, refresh; the
- *     Mem0 reconcile pattern — reinforcement OR contradiction both UPDATE, never a
- *     duplicate ADD). evidence_count >= 3 → promote confidence LOW → MEDIUM.
+ *   - >= SIM_THRESHOLD → the local classify model says how the candidate relates to the
+ *     page (v10.19). reinforce / refine / unclear → UPDATE (increment evidence_count,
+ *     keep the earlier examples). contradict → no evidence; the page is marked
+ *     `status: contested`, never promoted, and the user gets an inbox note. Cosine alone cannot
+ *     tell "always X" from "never X". evidence_count >= 3 → promote LOW → MEDIUM.
  *   - otherwise → ADD a new page at confidence LOW.
  * Never deletes; SUPERSEDE is left to human review (flagged, not automatic).
  *
@@ -23,7 +25,7 @@
 const fs = require('fs');
 const os = require('os');
 const path = require('path');
-const { ollamaEmbed } = require('../hooks/lib/ollama');
+const { ollamaEmbed, ollamaChat } = require('../hooks/lib/ollama');
 const { runLoop, probeOllama } = require('./lib/loop-guard');
 let proposals = null, suggestions = null; // optional — only when the governance layer exists
 try { proposals = require('./proposals'); } catch {}
@@ -42,13 +44,14 @@ const DRY = process.argv.includes('--dry');
 const TODAY = process.env.BASELINE_DATE || new Date().toISOString().slice(0, 10);
 
 function slugify(s) { return s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').split('-').slice(0, 6).join('-') || 'pref'; }
-function cosine(a, b) { let d = 0, na = 0, nb = 0; for (let i = 0; i < a.length; i++) { d += a[i] * b[i]; na += a[i] * a[i]; nb += b[i] * b[i]; } return d / (Math.sqrt(na) * Math.sqrt(nb) || 1); }
+const { cosine } = require('../hooks/lib/vec');
 
+// v10.31 (audit F25): the shared CRLF-safe reader. It unquotes `title: "..."` where the local
+// copy kept the quotes — every reader below already strips them (`.replace(/^"|"$/g, '')`).
+const sharedFrontmatter = require('../hooks/lib/frontmatter').parseFrontmatter;
 function parseFrontmatter(raw) {
-  const m = raw.match(/^---\n([\s\S]*?)\n---/);
-  const fm = {}; if (!m) return { fm, body: raw };
-  for (const line of m[1].split('\n')) { const mm = line.match(/^([a-z_]+):\s*(.*)$/i); if (mm) fm[mm[1]] = mm[2]; }
-  return { fm, body: raw.slice(m[0].length) };
+  const { data, body } = sharedFrontmatter(raw);
+  return { fm: data, body };
 }
 
 function loadExisting() {
@@ -61,7 +64,29 @@ function loadExisting() {
   return pages;
 }
 
-function renderPage({ title, context, preference, evidence, confidence, sessions, buckets, first_seen, examples }) {
+// Reconcile step from TencentDB-Agent-Memory's l1-dedup prompt (idea only: its licence is
+// NOASSERTION), 2026-10-19. Model: the eval-routed classify pick.
+const RELATION_SCHEMA = { type: 'object', additionalProperties: false, required: ['category', 'confidence'], properties: { category: { type: 'string', enum: ['reinforce', 'refine', 'contradict', 'unclear'] }, confidence: { type: 'number', minimum: 0, maximum: 1 } } };
+function classifyModel() {
+  try { return JSON.parse(fs.readFileSync(path.join(HOME, '.claude', 'local-llm', 'routing.json'), 'utf8')).tasks.classify.model; } catch { return 'qwen2.5:7b'; }
+}
+async function relationOf(existing, candidate) {
+  const r = await ollamaChat({
+    model: classifyModel(), format: RELATION_SCHEMA, timeoutMs: 60000,
+    messages: [
+      { role: 'system', content: 'Two statements say how a user wants an AI assistant to work. Classify how the NEW statement relates to the EXISTING one. "reinforce" = the same rule again. "refine" = the same rule, narrower or more exact. "contradict" = it asks for the opposite or an incompatible behavior. "unclear" = you cannot tell. Output JSON only.' },
+      { role: 'user', content: `EXISTING: ${existing}\nNEW: ${candidate}` },
+    ],
+  });
+  return (r && r.parsed && r.parsed.category) || 'unclear';
+}
+
+// Earlier evidence lines on a page, so an UPDATE keeps them instead of replacing them.
+function examplesOf(raw) {
+  return [...String(raw || '').matchAll(/^- "(.*)"$/gm)].map((m) => m[1]);
+}
+
+function renderPage({ title, context, preference, evidence, confidence, sessions, buckets, first_seen, examples, status = 'candidate' }) {
   // normalize: a session entry may be a raw JSON-array string from a prior page's
   // frontmatter (UPDATE path) — flatten it so we don't nest/double-wrap (audit fix).
   const flat = (sessions || []).flatMap((s) => {
@@ -80,7 +105,7 @@ buckets: [${[...new Set(buckets)].join(', ')}]
 source_sessions: ${sess}
 first_seen: ${first_seen}
 last_updated: ${TODAY}
-status: candidate
+status: ${status}
 superseded_by: null
 tags: [inferred-preference, sous-chef]
 ---
@@ -119,7 +144,7 @@ async function main() {
         p.members = v ? [v[0]] : [];
       }
 
-      let added = 0, updated = 0, promoted = 0;
+      let added = 0, updated = 0, promoted = 0, contestedCount = 0;
       const actions = [];
       const newlyPromoted = [];
       const processedHashes = []; // only ledger candidates that actually got processed (audit fix: a failed embed must be retryable)
@@ -134,15 +159,26 @@ async function main() {
         let best = null, bestCos = 0;
         for (const p of existing) { for (const m of (p.members || [])) { const cos = cosine(qv, m); if (cos > bestCos) { bestCos = cos; best = p; } } }
         if (best && bestCos >= SIM_THRESHOLD) {
-          // UPDATE: increment evidence, maybe promote
-          const evCount = (Number(best.fm.evidence_count) || 1) + (c.evidence_count || 1);
-          const conf = evCount >= PROMOTE_AT ? 'MEDIUM' : 'LOW';
-          if (conf === 'MEDIUM' && best.fm.confidence !== 'MEDIUM') { promoted++; newlyPromoted.push({ rule: (best.fm.preference || hyp).replace(/^"|"$/g, ''), evidence: evCount, slug: best.name }); }
+          const rule = (best.fm.preference || hyp).replace(/^"|"$/g, '');
+          const relation = await relationOf(rule, hyp);
+          const contested = relation === 'contradict' || best.fm.status === 'contested';
+          const prevEv = Number(best.fm.evidence_count) || 1;
+          // UPDATE: increment evidence (not on a contradiction), maybe promote (never while contested)
+          const evCount = relation === 'contradict' ? prevEv : prevEv + (c.evidence_count || 1);
+          const conf = contested ? (best.fm.confidence || 'LOW') : (evCount >= PROMOTE_AT ? 'MEDIUM' : 'LOW');
+          if (conf === 'MEDIUM' && best.fm.confidence !== 'MEDIUM') { promoted++; newlyPromoted.push({ rule, evidence: evCount, slug: best.name }); }
           const buckets = [...new Set([...(best.fm.buckets ? best.fm.buckets.replace(/[\[\]]/g, '').split(',').map((s) => s.trim()) : []), c.bucket])].filter(Boolean);
-          const page = renderPage({ title: (best.fm.title || hyp).replace(/^"?\(inferred\)\s*/, '').replace(/^"|"$/g, ''), context: best.fm.context, preference: (best.fm.preference || hyp).replace(/^"|"$/g, ''), evidence: evCount, confidence: conf, sessions: [best.fm.source_sessions, c.session], buckets, first_seen: best.fm.first_seen || TODAY, examples: [c.example] });
+          const page = renderPage({ title: (best.fm.title || hyp).replace(/^"?\(inferred\)\s*/, '').replace(/^"|"$/g, ''), context: best.fm.context, preference: rule, evidence: evCount, confidence: conf, sessions: [best.fm.source_sessions, c.session], buckets, first_seen: best.fm.first_seen || TODAY, examples: [c.example, ...examplesOf(best.raw)], status: contested ? 'contested' : 'candidate' });
           if (!DRY) fs.writeFileSync(best.file, page);
-          best.fm.evidence_count = String(evCount); best.fm.confidence = conf; best.members.push(qv); // grow the cluster
-          updated++; actions.push(`UPDATE ${best.name} → ev=${evCount} ${conf}`);
+          best.raw = page;
+          best.fm.evidence_count = String(evCount); best.fm.confidence = conf; best.fm.status = contested ? 'contested' : 'candidate';
+          if (relation !== 'contradict') best.members.push(qv); // grow the cluster with agreeing evidence only
+          if (relation === 'contradict') {
+            contestedCount++; actions.push(`CONTEST ${best.name} (new correction contradicts it; no evidence added)`);
+            if (!DRY && suggestions) suggestions.addSuggestion('inferred preference', `A correction contradicts "${rule.slice(0, 60)}": "${String(c.example || hyp).slice(0, 80)}" — page marked contested, review it`);
+          } else {
+            updated++; actions.push(`UPDATE ${best.name} → ev=${evCount} ${conf} (${relation})`);
+          }
         } else {
           // ADD new LOW page
           const slug = slugify(hyp);
@@ -168,8 +204,8 @@ async function main() {
         const merged = [...ledgerSet, ...processedHashes];
         try { fs.mkdirSync(path.dirname(LEDGER), { recursive: true }); fs.writeFileSync(LEDGER, JSON.stringify([...new Set(merged)].slice(-500))); } catch {}
       }
-      ctx.report({ checked: candidates.length, found: added + updated, surfaced: promoted, outcome: `${added} added, ${updated} updated, ${promoted} promoted→MEDIUM` });
-      console.log(`infer-preferences: ${candidates.length} candidates → ${added} ADD, ${updated} UPDATE, ${promoted} promoted to MEDIUM${DRY ? ' (dry-run)' : ''}`);
+      ctx.report({ checked: candidates.length, found: added + updated + contestedCount, surfaced: promoted + contestedCount, outcome: `${added} added, ${updated} updated, ${contestedCount} contested, ${promoted} promoted→MEDIUM` });
+      console.log(`infer-preferences: ${candidates.length} candidates → ${added} ADD, ${updated} UPDATE, ${contestedCount} CONTEST, ${promoted} promoted to MEDIUM${DRY ? ' (dry-run)' : ''}`);
       actions.forEach((a) => console.log('  ' + a));
     },
   });

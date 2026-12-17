@@ -21,7 +21,7 @@ metadata:
 ## Prerequisites
 
 - macOS with Xcode CLI tools (`xcode-select --install`) — for iOS
-- [Homebrew](https://brew.sh), then `brew install fastlane` (Homebrew avoids the Bundler/Ruby 4.x dependency breakage)
+- fastlane (2.241 as of 2026-11): the docs' preferred install is Bundler + a `Gemfile` (`gem "fastlane"`, then `bundle exec fastlane ...`; Ruby 3.2+, 3.3+ preferred), which pins the version for CI. `brew install fastlane` ([Homebrew](https://brew.sh)) is the supported quick alternative on a personal Mac
 - An Apple Developer account + an **App Store Connect API key** (`.p8`) for non-interactive/CI auth
 
 ## The release workflow
@@ -113,7 +113,7 @@ Non-interactive auth needs an **App Store Connect API key**, not an Apple ID (wh
 api_key = app_store_connect_api_key(
   key_id:    ENV["APP_STORE_CONNECT_API_KEY_KEY_ID"],
   issuer_id: ENV["APP_STORE_CONNECT_API_KEY_ISSUER_ID"],
-  key:       ENV["APP_STORE_CONNECT_API_KEY_KEY"],   # the .p8 contents, base64
+  key_content: ENV["APP_STORE_CONNECT_API_KEY_KEY"], # the .p8 contents, base64 (a file on disk: key_filepath instead)
   is_key_content_base64: true
 )
 pilot(api_key: api_key)

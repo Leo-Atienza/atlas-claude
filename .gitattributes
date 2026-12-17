@@ -1,0 +1,5 @@
+# Shell scripts with Windows line endings do not run on Mac, Linux or in Git Bash.
+* text=auto eol=lf
+*.bat text eol=crlf
+*.mp3 binary
+*.woff2 binary

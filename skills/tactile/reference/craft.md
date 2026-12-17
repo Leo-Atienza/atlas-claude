@@ -11,12 +11,15 @@ Wait for the design brief to be fully confirmed before proceeding. The brief is 
 - **Target platforms** and the iOS-first / Android-first / parity strategy (from `.tactile.md` if already set)
 - **Native vs RN** — pure Expo/React Native, or native SwiftUI / Jetpack Compose screens
 - **Screen list** and the **navigation shape** (tabs / stack / modal / sheet / full-screen)
+- **One archetype per screen**, named in the brief — dashboard / feed / detail / settings / composer / paywall, from [screen-archetypes.md](screen-archetypes.md). Naming it here is what stops a route being assembled component-by-component; it also fixes what occupies the first frame, which is the whole first impression on a phone.
 
 If the user has already run /shape and has a confirmed design brief, skip this step and use the existing brief.
 
+**If the direction is still open** — or the user says "show me some options" — build a device-frame option board before committing: [mobile-option-boards.md](mobile-option-boards.md). Boards are for exploration only; once they name an option, stop boarding and go to Step 3.
+
 ## Step 2: Load References
 
-**First — consult the project brain (if available).** Before choosing references, check for an app-dev brain (`<your-vault-path>/wiki/app-dev/`) and a project `.tactile.md`; they bias what to load and surface the wider toolbox (`recall` finds them: `node ~/.claude/scripts/recall.js "<topic>"`):
+**First — consult the project brain (if available).** Before choosing references, check for an app-dev brain (`~/Documents/Wiki/wiki/app-dev/`) and a project `.tactile.md`; they bias what to load and surface the wider toolbox (`recall` finds them: `node ~/.claude/scripts/recall.js "<topic>"`):
 - `app-dev/stack.md` — current Expo SDK / RN / native version pins + the two store-submission mandates (iOS 26 SDK build · Play API-35 target) + the New-Architecture-mandatory and NativeWind-v4-vs-v5 traps
 - `app-dev/principles.md` — the verified 2026 platform layers (Liquid Glass, Material 3 Expressive, 44pt/48dp targets, edge-to-edge enforcement, the RN translation traps) on top of the axioms here
 - `app-dev/capability-map.md` — which skill / plugin / MCP to reach for, so you don't stop at tactile
@@ -38,7 +41,7 @@ Then add **internal references** based on the brief's needs:
 - Forms or rich interaction? Consult [touch-and-interaction.md](touch-and-interaction.md)
 - Onboarding / empty / loading / error / offline states? Consult [state-patterns.md](state-patterns.md)
 - Icons, app icon, splash, or imagery? Consult [imagery-and-icons.md](imagery-and-icons.md)
-- Palette / font-pairing / style candidates wanted? Query the ui-ux-catalog skill (SK-133) — rows are starting points; tactile's font procedure and absolute bans always win
+- Palette / font-pairing / style candidates wanted? Query impeccable's design catalog (`skills/impeccable/reference/catalog/index.md`) — rows are starting points; tactile's font procedure and absolute bans always win
 
 Then route to the **external deep skills** for the heavy implementation work — tactile orchestrates these, it does not duplicate them:
 
@@ -48,13 +51,13 @@ Then route to the **external deep skills** for the heavy implementation work —
 - Native Android screens → **android-development** (Compose + MVVM + Hilt + Room)
 - `@expo/ui` native styling bridges → **expo-ui-swiftui** / **expo-ui-jetpack-compose**; Tailwind-in-RN → **expo-tailwind-setup**
 - Deployment, native modules, CI, dev clients, SDK upgrades → the **expo-\*** family (expo-deployment, expo-module, expo-cicd-workflows, expo-dev-client, upgrading-expo)
-- Mobile design review of an existing screen → the loaded **mobile-app-design** (SK-126) `CHECKLIST.md` (22 items) and `RN_PITFALLS.md`
+- Mobile design review of an existing screen → [design-principles.md](design-principles.md), then [review-checklist.md](review-checklist.md) (22 items) and [rn-translation-traps.md](rn-translation-traps.md)
 
 ## Step 3: Build
 
 Implement the feature following the design brief. Work in this order:
 
-0. **Real copy first**: Write the actual copy from the brief before any structure — labels, headings, CTAs, empty-state text, error messages. Real copy shapes structure; placeholder copy produces placeholder design.
+0. **Real copy first**: Write the actual copy from the brief before any structure — labels, headings, CTAs, empty-state text, error messages. Real copy shapes structure; placeholder copy produces placeholder design. On mobile the container decides the length before the sentence exists, so budget characters here, not after the layout breaks — [mobile-copy.md](mobile-copy.md).
 1. **Component structure**: The screen's component tree for the primary state. No styling yet.
 2. **Layout and spacing**: Establish the spatial rhythm — gutter, section breath, card padding — on the 4/8pt grid with tokens.
 3. **Typography and color**: Apply the type system (display/body/label) and the semantic color tokens. No raw hex. **Seed the token system from `skills/tactile/starter-tokens.ts`** — a typed, WCAG-AA-verified MD3 light+dark baseline (palette + spacing + type + radius + elevation + motion + touch targets) that's NativeWind-version-agnostic; retint it from one brand hue via `scripts/generate-tokens.mjs` (it re-proves AA), then wire the real fonts. `/new-mobile-app` Step 1a copies it in for greenfield apps; on an existing app, adapt it into the project's `theme/`.
@@ -77,13 +80,18 @@ Implement the feature following the design brief. Work in this order:
 
 ### Step 4a: Deterministic audit (run FIRST, before eyeballing)
 
-Run the [audit-rules.md](audit-rules.md) grep sheet against the build output — and run its **mandatory canary** first: a clean result is only valid if the toolchain demonstrably detects a planted violation (a dead `rg` reports a false zero). **Zero BLOCK hits are required before presenting** — a single hit means rewrite, not excuse. ADVISORY hits must be fixed or explicitly justified in the delivery notes.
+**Completeness gate — `node skills/tactile/scripts/app-preflight.mjs --dir <project>`.** Run this before the grep sheet; it is the cheapest pass and it checks a different axis. The grep sheet judges the *quality* of what exists; the preflight checks what a shippable app **must have** and mostly cannot be seen by looking at a screen: store-size icon, adaptive icon, splash, `ios.bundleIdentifier` / `android.package`, iOS permission purpose strings, the Play target-API floor, New Architecture, dark mode, Dynamic Type, `+not-found`, an error boundary, and a version/build-number strategy. **Exit 1 = not ship-ready**; add `--store` when preparing a submission (submission blockers escalate to failures) and `--strict` to fail on every warning. Its findings are existence facts, not taste — fix them, don't argue with them.
+
+**Contrast gate — `node ~/.claude/skills/tactile/scripts/check-contrast.mjs --dir <project>`.** `generate-tokens.mjs` proves AA for the palette it *generates*; this measures the palette the project actually ships, whatever its origin (Stitch export, Figma hand-off, hand-tuned theme). It needs no manifest — Material 3 token names encode their own pairing, so `onSurface` vs `surface` and every other `onX`/`X` pair derives from the names, in **both** light and dark, and both must pass. Exit 1 = a pair below its floor (4.5:1 text, 3:1 non-text). `*Variant` hairlines report as advisories, not failures.
+
+Then run the [audit-rules.md](audit-rules.md) grep sheet against the build output — and run its **mandatory canary** first: a clean result is only valid if the toolchain demonstrably detects a planted violation (a dead `rg` reports a false zero). **Zero BLOCK hits are required before presenting** — a single hit means rewrite, not excuse. ADVISORY hits must be fixed or explicitly justified in the delivery notes.
 
 ### Step 4b: Device / platform screenshot proof
 
 A grep sheet and a dev-server glance are blind to how the screen *actually renders* on a device — and blur, shadow/elevation, fonts, and remote images all diverge between dev and release (see [platform-verification.md](platform-verification.md)). Get rendered proof on a real frame:
 
-- **mobile MCP** (`mcp__mobile__*`) — drive a simulator/emulator: launch, screenshot, tap, verify
+- **`device-shot.mjs`** — one command, and it is a *gate*, not a camera: `node ~/.claude/skills/tactile/scripts/device-shot.mjs <out.png> --package <app.id>`. It captures, then asks the device what a picture cannot answer — is the app actually in the foreground, is the crash buffer clean, do the captured dimensions match the real screen. **Exit 1 = `BROKEN PROOF — do not present this screenshot`**, which is the case where the app crashed to the launcher and the capture looks fine. Use this for scripted/repeatable proof; iOS needs macOS (`--ios` prints the simctl command).
+- **mobile MCP** (`mcp__mobile__*`) — drive a simulator/emulator interactively: launch, tap, navigate, then verify
 - **Expo preview / Claude Browser** — for web-target or quick layout checks
 - **e2e-testing (SK-027) / Maestro** — for multi-step flows and natural-language assertions
 
@@ -95,10 +103,11 @@ Walk these checks against the live device frames:
 
 1. **Does it match the brief?** Compare against every section. Fix discrepancies.
 2. **Does it pass the AI slop test?** If someone saw this and said "an AI made this app," would they believe it immediately? If yes, it needs more design intention.
-3. **Walk the mobile-app-design (SK-126) `CHECKLIST.md`** — all 22 items — plus tactile's DON'T guidelines. Anything that fails is a fix candidate.
+3. **Walk [review-checklist.md](review-checklist.md)** — all 22 items — plus tactile's DON'T guidelines. Anything that fails is a fix candidate.
 4. **Check every state.** Navigate empty, error, loading, offline, first-run. Each should feel intentional, not an afterthought.
 5. **Check both platforms** (per parity policy) and at least one small phone — does it adapt or just shrink? Does it clear the notch/home indicator?
 6. **Check the details.** Spacing rhythm, type hierarchy, contrast, press feedback within 150ms, motion timing, safe areas.
+7. **Walk the primary flow with a screen reader, without looking at the screen.** The full procedure — the mechanical `mobile_list_elements_on_screen` pass first, then the gestures and what a pass looks like — is in [platform-verification.md](platform-verification.md) § The screen-reader walk. This is what confirms **AR-T04**; the grep sheet only harvests candidates.
 
 After each round of fixes, re-run 4a → 4c. **Repeat until you would be proud to ship this.** The bar is not "it works"; the bar is "this delights in the hand."
 
@@ -111,3 +120,17 @@ Present the result to the user:
 - Ask: "What's working? What isn't?"
 
 Iterate based on feedback. Good design is rarely right on the first pass.
+
+### Step 5b: Append the cook-log entry (the step that makes the system learn)
+
+**After the user has responded — not before — append one row to `~/Documents/Wiki/wiki/app-dev/cook-log.md`.** The column that matters most is **post-delivery edits: what the user changed after you handed it over.** That is the only honest measure of "renders right and feels native by default, without editing after", and it is worthless if written from your own opinion of the build.
+
+One row: date · archetype ([screen-archetypes.md](screen-archetypes.md)) · costume (the design language) · menu kept? · gates that actually ran (AR-T / `app-preflight` / `device-shot` / `check-contrast` / store-review) · **post-delivery edits** · crash-OTA line · the one lesson.
+
+Rules that keep it worth reading:
+
+- **Never fabricate a row.** No build, no entry. An empty log is honest; an invented one poisons every future read, because the next session cannot tell which rows were observed.
+- **Write what happened, not what was intended.** A gate you skipped is recorded as skipped.
+- **One lesson, stated as a rule you would apply again.** "Glass over a flat ground read as a grey box — the backdrop is the language" beats "looked good".
+
+This is the write half of a loop whose read half already fires: `hooks/app-intent-router.js` and CLAUDE.md's app-doors paragraph both send an *existing-app* ask to read this log first. Skipping the write is what leaves that read pointed at an empty table.

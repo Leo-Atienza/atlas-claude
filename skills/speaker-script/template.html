@@ -1,0 +1,233 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<!-- speaker-script template. Keep the <style> block as it is: it holds the colours, sizes and spacing.
+     Replace every bracketed placeholder, copy a section per part, and delete blocks you don't need. -->
+<title>[Topic] Script</title>
+<style>
+  :root {
+    --bg: #fbfaf7;
+    --text: #2f3437;
+    --muted: #6b7378;
+    --line: #e6e2d9;
+    --say-bg: #eaf3fb;   --say-edge: #9cc3e6;
+    --do-bg: #edf7ef;    --do-edge: #a6d3ad;
+    --cmd-bg: #f3f1ec;   --cmd-edge: #d6d1c4;
+    --cue-bg: #f3effa;   --cue-edge: #c3b5e3;
+    --warn-bg: #fdf3e3;  --warn-edge: #ecc98f;
+    --time-bg: #fff6cc;
+    --card: #ffffff;
+    --link: #2c6a9e;
+  }
+  * { box-sizing: border-box; }
+  html { scroll-behavior: smooth; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font: 20px/1.7 "Segoe UI", system-ui, sans-serif;
+  }
+  main { max-width: 860px; margin: 0 auto; padding: 48px 16px 120px; }
+  h1 { font-size: 34px; line-height: 1.25; margin: 0 0 8px; }
+  .sub { color: var(--muted); margin: 0 0 40px; }
+  h2 { font-size: 27px; line-height: 1.3; margin: 0 0 6px; }
+  a { color: var(--link); }
+  section {
+    background: var(--card);
+    border-radius: 16px;
+    padding: 32px 32px 16px;
+    margin: 0 0 72px;
+    box-shadow: 0 1px 4px rgba(0,0,0,.06);
+    scroll-margin-top: 16px;
+  }
+  .time {
+    display: inline-block;
+    background: var(--time-bg);
+    border-radius: 999px;
+    padding: 2px 14px;
+    font-size: 16px;
+    margin-bottom: 28px;
+  }
+  .step { margin: 0 0 32px; }
+  .label {
+    font-size: 14px;
+    font-weight: 700;
+    letter-spacing: .06em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+  .say, .do, .cmd, .cue, .warn {
+    border-left: 6px solid;
+    border-radius: 10px;
+    padding: 16px 20px;
+  }
+  .say  { background: var(--say-bg);  border-color: var(--say-edge); font-size: 23px; }
+  .do   { background: var(--do-bg);   border-color: var(--do-edge); }
+  .cue  { background: var(--cue-bg);  border-color: var(--cue-edge); font-style: italic; }
+  .warn { background: var(--warn-bg); border-color: var(--warn-edge); }
+  .cmd  {
+    background: var(--cmd-bg); border-color: var(--cmd-edge);
+    font: 19px/1.5 Consolas, "Cascadia Mono", monospace;
+    overflow-wrap: anywhere;
+  }
+  .cmd.out { white-space: pre; overflow-x: auto; overflow-wrap: normal; font-size: 15px; }
+  ul, ol { margin: 0; padding-left: 26px; }
+  li { margin: 6px 0; }
+  code { font-family: Consolas, "Cascadia Mono", monospace; font-size: .9em; overflow-wrap: anywhere; }
+  .legend { display: flex; flex-wrap: wrap; gap: 12px; margin: 0 0 40px; }
+  .legend span { border-radius: 8px; padding: 4px 12px; font-size: 16px; border-left: 5px solid; }
+  nav { margin: 0 0 40px; font-size: 17px; }
+  nav ol { display: flex; flex-wrap: wrap; gap: 8px 10px; list-style: none; padding: 0; }
+  nav li { margin: 0; }
+  nav a {
+    display: inline-block; padding: 4px 12px; border-radius: 999px;
+    background: var(--card); border: 1px solid var(--line); text-decoration: none;
+  }
+  nav a:hover, nav a:focus-visible { border-color: var(--say-edge); }
+  .checks { list-style: none; padding-left: 0; }
+  .checks li { display: flex; gap: 12px; align-items: flex-start; margin: 10px 0; }
+  .checks input { width: 22px; height: 22px; margin-top: 6px; flex: none; accent-color: #5f9e6a; }
+  .checks label { cursor: pointer; }
+  .checks input:checked + label { color: var(--muted); text-decoration: line-through; }
+  .table-wrap { overflow-x: auto; }
+  table { border-collapse: collapse; width: 100%; font-size: 17px; line-height: 1.5; }
+  th, td { text-align: left; padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { font-size: 14px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  tr.you td { background: var(--say-bg); }
+  .top { font-size: 16px; display: inline-block; margin-bottom: 16px; }
+  @media (max-width: 560px) {
+    body { font-size: 18px; }
+    .say { font-size: 20px; }
+    section { padding: 24px 18px 8px; }
+    h1 { font-size: 28px; }
+  }
+  @media print {
+    body { background: #fff; font-size: 14px; }
+    main { padding: 0; max-width: none; }
+    section { box-shadow: none; border: 1px solid var(--line); margin-bottom: 24px; break-inside: auto; }
+    .step { break-inside: avoid; }
+    .say { font-size: 16px; }
+    nav, .top { display: none; }
+  }
+</style>
+</head>
+<body>
+<main id="start">
+
+<h1>[Topic] script</h1>
+<p class="sub">[Who speaks, when and where it's recorded, how long it runs, and the hard limit.]</p>
+
+<div class="legend">
+  <span style="background:var(--say-bg);border-color:var(--say-edge)">Blue = say this</span>
+  <span style="background:var(--do-bg);border-color:var(--do-edge)">Green = do this</span>
+  <span style="background:var(--cmd-bg);border-color:var(--cmd-edge)">Gray = type this</span>
+  <span style="background:var(--cue-bg);border-color:var(--cue-edge)">Purple = your cue (someone else says it)</span>
+  <span style="background:var(--warn-bg);border-color:var(--warn-edge)">Orange = watch out</span>
+</div>
+
+<!-- Jump links: keep for pages with more than 5 sections, one link per section. -->
+<nav aria-label="Jump to a part">
+  <ol>
+    <li><a href="#before">Before you start</a></li>
+    <li><a href="#order">Order</a></li>
+    <li><a href="#part-1">[Part 1]</a></li>
+    <li><a href="#after">After</a></li>
+  </ol>
+</nav>
+
+<!-- ============ BEFORE ============ -->
+<section id="before">
+  <h2>Before you start</h2>
+  <div class="time">[about 10 minutes], not recorded</div>
+
+  <div class="step">
+    <div class="label">Do</div>
+    <div class="do">
+      <ul class="checks">
+        <li><input type="checkbox" id="b1"><label for="b1">[Read every blue line out loud once with a timer.]</label></li>
+        <li><input type="checkbox" id="b2"><label for="b2">[Close every tab and window that shows a key or private file.]</label></li>
+        <li><input type="checkbox" id="b3"><label for="b3">[Open the app, file or slide you start on, and say where it is.]</label></li>
+      </ul>
+    </div>
+  </div>
+
+  <div class="step">
+    <div class="label">Type (in [which terminal])</div>
+    <div class="cmd">[one command, ready to paste]</div>
+  </div>
+
+  <div class="step">
+    <div class="label">You should see</div>
+    <div class="cmd out">[the real output, copied from a run]</div>
+  </div>
+
+  <div class="step">
+    <div class="label">Watch out</div>
+    <div class="warn">[A risk, and what to do if it happens.]</div>
+  </div>
+</section>
+
+<!-- ============ ORDER (more than one speaker, or more than one clock) ============ -->
+<section id="order">
+  <h2>Order</h2>
+  <div class="time">planned start times</div>
+
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr><th>Time</th><th>Part</th><th>Who</th><th>You start when</th></tr>
+      </thead>
+      <tbody>
+        <tr class="you"><td>[0:00]</td><td>[Part 1]</td><td>You</td><td>[The recording starts]</td></tr>
+        <tr><td>[0:40]</td><td>[Part 2]</td><td>[Teammate]</td><td>[You stop after part 1]</td></tr>
+      </tbody>
+    </table>
+  </div>
+  <p><a class="top" href="#start">Back to the top</a></p>
+</section>
+
+<!-- ============ PART (copy once per part or slide) ============ -->
+<section id="part-1">
+  <h2>[Part 1: name]</h2>
+  <div class="time">[about 40 seconds], starts near [0:00]</div>
+
+  <div class="step">
+    <div class="label">Your cue</div>
+    <div class="cue">"[The last words someone else says before you start.]"</div>
+  </div>
+
+  <div class="step">
+    <div class="label">Do</div>
+    <div class="do">[One action: which window, tab, slide or key, and where it is.]</div>
+  </div>
+
+  <div class="step">
+    <div class="label">Say</div>
+    <div class="say">[The exact words, written to be said out loud.]</div>
+  </div>
+</section>
+
+<!-- ============ AFTER ============ -->
+<section id="after">
+  <h2>After</h2>
+  <div class="time">[about 10 minutes]</div>
+
+  <div class="step">
+    <div class="label">Do</div>
+    <div class="do">
+      <ol>
+        <li>[Stop the recording and save it where?]</li>
+        <li>[Check the length is between the limits, and no key shows anywhere.]</li>
+        <li>[Upload it with the right setting, then check the link while signed out.]</li>
+      </ol>
+    </div>
+  </div>
+  <p><a class="top" href="#start">Back to the top</a></p>
+</section>
+
+</main>
+</body>
+</html>

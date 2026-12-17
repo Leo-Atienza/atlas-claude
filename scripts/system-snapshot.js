@@ -12,8 +12,9 @@
  * instead of running dozens of error-prone searches.
  *
  * Audit-mode protocol (CLAUDE.md):
- *   1. Run `node scripts/system-snapshot.js` (or rely on the Stop hook
- *      to keep it fresh)
+ *   1. Run `node scripts/system-snapshot.js`. No hook runs it: the weekly
+ *      validator sweep, /health and `sync-counts.js --regen` do, so a
+ *      cached copy is usually days old.
  *   2. Read `cache/system-ground-truth.json`
  *   3. Use those numbers as authoritative — only re-derive if you
  *      suspect the snapshot is stale (mtime > 24h) or contradicts
@@ -25,7 +26,7 @@
  *   - hooks (total, wired, indirect, orphans)
  *   - commands (total, ghosts, undocumented, plugin-namespaced)
  *   - skill_collisions (frontmatter conformance + routing collisions)
- *   - mcp (visible config files, server names)
+ *   - mcp (server names from BOTH registries — project + user scope; never env values)
  *   - scheduled_tasks (count, names)
  *   - plugins (enabled count + names)
  *   - overall (each validator's ok flag + pass/total)
@@ -75,9 +76,27 @@ function snapshotHooks() {
 }
 
 function snapshotMcp() {
-  const rootMcp = safe(() => JSON.parse(fs.readFileSync(path.join(ROOT, '.mcp.json'), 'utf8')), {});
-  const servers = Object.keys(rootMcp.mcpServers || {});
-  return { root_mcp_servers: servers };
+  // TWO registries, and only reading one of them is how a dead server hides:
+  // project scope (`ROOT/.mcp.json`) has been intentionally empty since the
+  // 2026-07-14 F4 prune, so a probe that reads it alone reports zero servers
+  // while every real one lives in user scope.
+  const projectCfg = safe(() => JSON.parse(fs.readFileSync(path.join(ROOT, '.mcp.json'), 'utf8')), {});
+  const projectServers = Object.keys(projectCfg.mcpServers || {}).sort();
+
+  // User scope — global across every CWD. Names ONLY: each server's `env`
+  // block holds plaintext credentials, which must never reach the snapshot.
+  const userCfg = safe(() => JSON.parse(fs.readFileSync(path.join(HOME, '.claude.json'), 'utf8')), {});
+  const userServers = Object.keys(userCfg.mcpServers || {}).sort();
+
+  return {
+    root_mcp_servers: projectServers,
+    user_mcp_servers: userServers,
+    counts: { project: projectServers.length, user: userServers.length },
+    // Deliberately config-only: the snapshot has to stay fast enough to run before
+    // every audit, and `claude mcp list` costs ~60s. Connection status is probed weekly by
+    // scheduled-tasks/weekly-mcp-health instead.
+    connection_status: 'not probed here — see weekly-mcp-health',
+  };
 }
 
 function snapshotScheduledTasks() {
@@ -97,7 +116,7 @@ function snapshotPlugins() {
 
 function main() {
   // Run every validator from the shared manifest (single source of truth).
-  const results = VALIDATORS.map(runValidator);
+  const results = VALIDATORS.filter(v => !v.afterSnapshot).map(runValidator);
   const byId = Object.fromEntries(results.map(r => [r.id, r]));
   const sum = id => byId[id]?.summary || null;
 
@@ -120,15 +139,21 @@ function main() {
     mcp: snapshotMcp(),
     scheduled_tasks: snapshotScheduledTasks(),
     plugins: snapshotPlugins(),
-    overall: {
+  };
+  const write = () => {
+    snapshot.overall = {
       validators_passing: results.filter(r => r.ok).length,
       validators_total: results.length,
       validators_status: Object.fromEntries(results.map(r => [r.id, r.ok])),
-    },
+    };
+    fs.writeFileSync(OUT_FILE, JSON.stringify(snapshot, null, 2) + '\n');
   };
 
   fs.mkdirSync(CACHE_DIR, { recursive: true });
-  fs.writeFileSync(OUT_FILE, JSON.stringify(snapshot, null, 2) + '\n');
+  write();
+  // Validators that read the snapshot on disk judge the one just written, not the previous one.
+  const late = VALIDATORS.filter(v => v.afterSnapshot).map(runValidator);
+  if (late.length) { results.push(...late); write(); }
 
   // Tiny human-readable summary on stdout
   const v = snapshot.overall;

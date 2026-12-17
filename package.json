@@ -1,30 +1,17 @@
 {
-  "name": "create-atlas-env",
-  "version": "1.0.0",
+  "name": "atlas-claude",
+  "version": "10.76.3",
+  "private": true,
   "description": "Scaffold ATLAS (Autonomous Task, Learning & Agent System) into ~/.claude/ for Claude Code",
   "type": "commonjs",
-  "bin": {
-    "create-atlas-env": "./bin/create-atlas-env.js"
+  "scripts": {
+    "test": "npm run test:node && npm run test:py && npm run test:gate",
+    "test:node": "node --test local-llm/evals/routing-pick.test.mjs scripts/usage-stalled.test.js scripts/overnight-mode.test.js hooks/app-intent-router.test.js hooks/capability-router.test.js hooks/drift-proposer.test.js hooks/skill-gap.test.js hooks/project-trash.test.js hooks/idle-wrap.test.js hooks/self-check-gate.test.js hooks/shell-policy.test.js hooks/turn-end-check.test.js hooks/stop-router.test.js hooks/probe-hygiene.test.js hooks/web-project-context.test.js hooks/firecrawl-402-gate.test.js hooks/read-doc-guard.test.js hooks/cleanup-runner.test.js hooks/system-doctor-advisory.test.js hooks/lib/delegation-savings.test.js hooks/lib/failure-log.test.js hooks/lib/frontmatter.test.js hooks/lib/grounded.test.js hooks/lib/lessons.test.js hooks/lib/loop-detect.test.js hooks/lib/md-sections.test.js hooks/lib/output-compress.test.js hooks/lib/permute-options.test.js hooks/lib/soft-block.test.js hooks/lib/untrusted.test.js scripts/proposals-autoapply.test.js scripts/proposals-eval.test.js scripts/context-search.test.js scripts/agent-hub.test.js scripts/instincts.test.js scripts/self-upgrade.test.js scripts/atlas-history.test.js scripts/dream-memory.test.js scripts/session-end.test.js hooks/code-mode-autoapprove.test.js scripts/memory-home.test.js scripts/memory-home.probe.test.js scripts/validate-cli-version.test.js",
+    "test:py": "cd hooks/cctools-safety-hooks && (python -m unittest test_command_utils test_rm_block_hook || python3 -m unittest test_command_utils test_rm_block_hook)",
+    "test:gate": "node hooks/bash-safety-gate.test.js --unit"
   },
-  "files": [
-    "bin/create-atlas-env.js",
-    "examples/",
-    "README-npm.md"
-  ],
   "engines": {
     "node": ">=18"
   },
-  "keywords": [
-    "claude",
-    "claude-code",
-    "atlas",
-    "ai-agent",
-    "hooks",
-    "productivity"
-  ],
-  "license": "MIT",
-  "repository": {
-    "type": "git",
-    "url": "https://github.com/leoatienza/atlas-claude"
-  }
+  "license": "MIT"
 }

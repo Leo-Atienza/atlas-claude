@@ -300,6 +300,46 @@ mix. For crisp true-Voronoi edges use `cell = 2–4`; to animate, drift each see
 
 ---
 
+## Export the animation to MP4 (only for an "export video" button)
+
+For a web app whose users download what the canvas made. A rendered video *deliverable* (promo, social
+clip) stays with hyperframes. Idea from collidingScopes/liquid-logo `canvasVideoExport.js` (MIT): step
+the scene one frame at a time and encode each one, instead of recording in real time, so a slow machine
+can't drop frames. Mediabunny (`npm i mediabunny`, MPL-2.0) does the WebCodecs encode and the MP4 file;
+it replaces the deprecated mp4-muxer.
+
+```js
+import { Output, Mp4OutputFormat, BufferTarget, CanvasSource, Quality, canEncodeVideo } from 'mediabunny';
+
+// Renders on its own canvas at the output size: the on-screen one carries DPR scaling and resizes.
+async function exportMp4(setup, { width = 1920, height = 1080, seconds = 6, fps = 30 } = {}) {
+  if (!(await canEncodeVideo('avc', { width, height }))) return null; // caller falls back (below)
+  const canvas = Object.assign(document.createElement('canvas'), { width, height });
+  const scene = setup(canvas.getContext('2d'), width, height);
+  const output = new Output({ format: new Mp4OutputFormat(), target: new BufferTarget() });
+  const video = new CanvasSource(canvas, { codec: 'avc', quality: new Quality('high') });
+  output.addVideoTrack(video, { frameRate: fps });
+  await output.start();
+  for (let i = 0; i < seconds * fps; i++) {
+    scene.frame(i / fps, 1 / fps);     // draw frame i
+    await video.add(i / fps, 1 / fps); // encode it
+  }
+  await output.finalize();
+  return new Blob([output.target.buffer], { type: 'video/mp4' });
+}
+```
+
+- **Even width and height.** H.264 refuses odd sizes: Chromium and Firefox reported 321×241 unsupported.
+- **https or localhost only.** WebCodecs isn't exposed elsewhere; a page opened from `about:blank` had no `VideoEncoder`.
+- **Fallback** when `exportMp4` returns null: `new MediaRecorder(canvas.captureStream(fps))` records in real time
+  while the loop runs. It can drop frames and usually writes WebM, not MP4; say so on the button.
+- Checked 2026-10-21 in Playwright's builds: Chromium and Firefox encoded 30 stepped canvas frames to 30 H.264
+  chunks through `VideoEncoder`; Playwright's WebKit on Windows has no `VideoEncoder` (real Safari not tested).
+  Mediabunny itself was not run; the calls above match its 1.62.0 type definitions (`quality` replaced the
+  deprecated `bitrate` option).
+
+---
+
 ## Do-not (carried from genjutsu)
 
 - **Never `clearRect` when you want trails** — fade with a translucent `fillRect` instead (see Flow).

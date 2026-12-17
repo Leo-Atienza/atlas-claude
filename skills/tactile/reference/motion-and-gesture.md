@@ -50,6 +50,14 @@ Animated.timing(this.state.h, { toValue: 200 }).start();   // animates height �
 scale.value = withTiming(0.96, { duration: 120, easing: Easing.out(Easing.quad) });
 ```
 
+### Setup that silently caps or breaks motion (v10.22)
+
+From emilkowalski/skills `animate-expo` (MIT, idea), each fact checked against its own docs on 2026-10-21; `app-preflight.mjs` checks the first two.
+- **120 Hz on iPhone needs a key.** ProMotion iPhones cap apps at 60 Hz unless `CADisableMinimumFrameDurationOnPhone` is `true` (Apple: it "allows your app to access frame rates higher than the system's default", default NO). In Expo: `expo.ios.infoPlist.CADisableMinimumFrameDurationOnPhone: true`.
+- **Gestures need a root.** Wrap the app in `GestureHandlerRootView` (react-native-gesture-handler docs: "as close to the actual root of the app as possible"); outside it, gestures are not recognized.
+- **Expo Go is not a performance test.** Judge frame rate in a development or release build on a real device.
+- **Never animate `BlurView` intensity or Android `elevation`.** Both re-render a native effect every frame. Instead, fade the opacity of a layer that already has the final blur, or of a second layer that already has the final elevation.
+
 ---
 
 ## Practical Reanimated press-scale
@@ -179,4 +187,4 @@ Derive the app's motion personality from the **same three brand words** used in 
 - Honor `AccessibilityInfo.isReduceMotionEnabled()` — suppress large spatial motion, keep functional feedback.
 - One motion personality, derived from the brand words, encoded as shared constants.
 
-Walk the full review with the SK-126 [CHECKLIST.md](../../mobile-app-design/CHECKLIST.md) — items 17 (press feedback ≤150ms) and 18 (modal style matches purpose) are this page's source. Reference it; do not duplicate it.
+Walk the full review with [review-checklist.md](review-checklist.md) — items 17 (press feedback ≤150ms) and 18 (modal style matches purpose) are this page's source. Reference it; do not duplicate it.

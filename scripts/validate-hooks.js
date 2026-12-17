@@ -19,7 +19,7 @@
  *
  * Self-reference blind spot (fixed 2026-06-09): the corpus used to include
  * every checked hook's own source, so a hook that named itself in a header
- * comment counted as "wired" — a project-specific ship-guard hook, whose
+ * comment counted as "wired" — a ship-guard hook, whose
  * header literally said UNWIRED, passed. Checked hooks are now EXCLUDED from
  * the shared corpus; hook→hook references (case 3) are honored by testing
  * each hook's name against every OTHER hook's source explicitly. (That hook

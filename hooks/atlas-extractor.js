@@ -284,6 +284,18 @@ function extractCompact(text) {
   return lines.join("\n");
 }
 
+// The session-stop.sh block ("ATLAS_EXTRACT: N candidate(s)" + top-3 lines,
+// confidence >= 0.5; "" when nothing qualifies). Exactly what the
+// `extract-stdin --summary` CLI printed since v10.14 — exported since v10.16 so
+// atlas-action-graph.js `stop --extract-stdin` can run it in the SAME process.
+function extractSummary(text) {
+  const items = extractMemories(text || "").filter((m) => m.confidence >= 0.5);
+  if (items.length === 0) return "";
+  const lines = ["ATLAS_EXTRACT: " + items.length + " candidate(s)"];
+  items.slice(0, 3).forEach((m) => lines.push("  [" + m.type + "] " + String(m.preview || "").slice(0, 80)));
+  return lines.join("\n");
+}
+
 // ── CLI ──────────────────────────────────────────────────────────────
 
 function cli() {
@@ -310,12 +322,18 @@ function cli() {
       break;
     }
     case "extract-stdin": {
+      // --summary (v10.14): print session-stop.sh's "ATLAS_EXTRACT: N
+      // candidate(s)" + top-3 lines directly (confidence >= 0.5) instead of
+      // JSON that a second node process used to parse. Prints nothing when
+      // there is no candidate.
+      const summary = args.includes("--summary");
       let data = "";
       process.stdin.setEncoding("utf8");
       process.stdin.on("data", (chunk) => (data += chunk));
       process.stdin.on("end", () => {
-        const memories = extractMemories(data);
-        console.log(JSON.stringify(memories, null, 2));
+        if (!summary) return console.log(JSON.stringify(extractMemories(data), null, 2));
+        const out = extractSummary(data);
+        if (out) console.log(out);
       });
       break;
     }
@@ -338,7 +356,7 @@ function cli() {
       console.log("");
       console.log("Commands:");
       console.log("  extract <file>    Extract and classify memories from a file");
-      console.log("  extract-stdin     Extract from stdin (JSON output)");
+      console.log("  extract-stdin     Extract from stdin (JSON output; --summary = session-stop lines)");
       console.log("  compact <file>    Compact extraction (for hook output)");
   }
 }
@@ -348,6 +366,7 @@ function cli() {
 module.exports = {
   extractMemories,
   extractCompact,
+  extractSummary,
 };
 
 if (require.main === module) cli();

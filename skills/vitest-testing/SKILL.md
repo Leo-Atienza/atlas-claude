@@ -1,23 +1,39 @@
 ---
 id: SK-056
 name: vitest-testing
-description: Vitest — fast unit testing with Testing Library integration and test pyramid strategy
+description: Vitest 5 — unit and component tests with Testing Library, mocking, coverage that counts untested files, and the test pyramid (Vitest below, Playwright on top).
 keywords: vitest, testing, unit-test, component-test, testing-library, mock, coverage, tdd, test-pyramid, react-testing
-version: 1.0.0
+version: 2.0.0
 ---
 
 # Vitest Testing
 
 ## When to Use This Skill
 
-Apply when writing tests for any Vite-based or modern JS/TS project. Vitest is the 2026 default (6x faster than Jest, native ESM, shared Vite config). **Test pyramid: Vitest for unit + component, Playwright for E2E.** Auto-activate on keywords: vitest, test, describe, it, expect, mock, coverage.
+Apply when writing tests for any Vite-based or modern JS/TS project. Vitest is the default (native ESM, shared Vite config). **Test pyramid: Vitest for unit + component, Playwright for E2E.** Auto-activate on keywords: vitest, test, describe, it, expect, mock, coverage.
 
-**Related skills:** Playwright for E2E browser testing — via the `anthropic-skills:playwright-cli` skill or the Claude Browser / MCP_DOCKER browser tools (the old SK-009 Playwright skill is retired).
+**Related skills:** Playwright for E2E browser testing — via the `anthropic-skills:playwright-cli` skill, the playwright plugin tools or the built-in browser (`mcp__Claude_Browser__*`) (the old SK-009 Playwright skill is retired).
+
+## Versions (verified 2026-11-14 via `npm view`)
+
+Vitest **5.1.0** (5.0 shipped 2026-09-03). Needs **Node 22.12+** and **Vite 6.4+** (`vite` is a peer dependency). `@testing-library/react` 16.3, `@testing-library/jest-dom` 7.0, `jsdom` 31 (Node 22.22.2+ / 24.15+ / 26). In an existing project read `npm ls vitest` first: on 3.x or 4.x, the [migration guide](https://vitest.dev/guide/migration) lists what changes.
+
+What changed since most older samples were written:
+
+| Change | Since | Effect |
+|---|---|---|
+| Default `pool` is `'forks'` | v4 | `threads` is opt-in. `poolOptions`, `maxThreads`, `maxForks`, `singleThread` are gone: use `maxWorkers`. |
+| `coverage.all` removed | v4 | Only files imported by a test are reported, so a threshold ignores untested files unless `coverage.include` is set. |
+| `clearMocks` defaults to `true` | v5 | Call history is cleared before every test (implementations kept). Asserting on a call made in a setup file, `beforeAll` or module scope now fails. |
+| Unawaited `resolves` / `rejects` fail the test | v5 | Always `await expect(p).rejects...`. |
+| `vi.mock` / `vi.hoisted` must be at module top level | v5 | Throws instead of warning. |
+| Reports go to `.vitest/` | v5 | Add `.vitest` to `.gitignore`. `json` and `junit` reporters write files by default. |
+| `test.sequential` / `describe.sequential` removed | v5 | Use `{ concurrent: false }`. |
 
 ## Installation
 
 ```bash
-npm install -D vitest @testing-library/react @testing-library/jest-dom @testing-library/user-event jsdom
+npm install -D vitest @vitejs/plugin-react @vitest/coverage-v8 @testing-library/react @testing-library/jest-dom @testing-library/user-event jsdom
 ```
 
 ## Configuration
@@ -35,7 +51,8 @@ export default defineConfig({
     setupFiles: './src/test/setup.ts',
     include: ['**/*.{test,spec}.{ts,tsx}'],
     coverage: {
-      provider: 'v8',               // or 'istanbul'
+      provider: 'v8',               // needs @vitest/coverage-v8; or 'istanbul'
+      include: ['src/**/*.{ts,tsx}'], // without this, files no test imports are not counted
       reporter: ['text', 'html', 'lcov'],
       thresholds: { lines: 80, branches: 80, functions: 80 },
     },
@@ -76,6 +93,8 @@ describe('calculateTotal', () => {
 ```
 
 ## Component Testing with Testing Library
+
+jsdom + Testing Library (below) is fast and still supported. Vitest's own docs now recommend **Browser Mode** for component tests (a real browser through `@vitest/browser-playwright`, rendering with `vitest-browser-react`): reach for it when a component depends on layout, real events or browser APIs jsdom fakes. See <https://vitest.dev/guide/browser/component-testing>.
 
 ```tsx
 import { render, screen } from '@testing-library/react';
@@ -273,15 +292,20 @@ vitest --coverage --watch       # watch mode with coverage
 vitest                   # watch mode (default)
 vitest run               # single run (CI)
 vitest run src/utils     # run tests in specific directory
-vitest -t "calculates"   # run tests matching name
+vitest -t "calculates"   # run tests matching name (v5 joins suite and test with ' > ': -t "math > adds")
 vitest --reporter=verbose # detailed output
-vitest bench             # run benchmarks
+vitest bench             # run benchmarks (v5: bench is a test-context fixture, not a top-level import)
 ```
 
 ## Performance Tips
 
-- Vitest runs tests in worker threads — parallel by default
-- Use `--pool=threads` (default) for speed, `--pool=forks` for isolation
+- Test files run in parallel in child processes: the default pool is `forks`
+- `--pool=threads` is faster on large suites but shares more with the host process; `--pool=forks` (default) isolates better
 - `--sequence.concurrent` to run tests within a file concurrently
-- `vi.mock` is hoisted automatically — no need for manual hoisting
+- `vi.mock` is hoisted automatically, and must sit at the top level of the module
 - Avoid `beforeAll` database seeding — use per-test factories instead
+
+## Sources (read 2026-11-14)
+
+- [Vitest migration guide](https://vitest.dev/guide/migration) · [pool](https://vitest.dev/config/pool) · [coverage](https://vitest.dev/guide/coverage) · [component testing](https://vitest.dev/guide/browser/component-testing)
+- `npm view vitest version engines peerDependencies`

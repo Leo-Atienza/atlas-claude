@@ -1,0 +1,4 @@
+#!/bin/bash
+# crun — run a chatty command, archive the full output, print a local-LLM digest.
+# Thin shim over scripts/crun.js (ATLAS v10.16). Same exit code as the command.
+exec node "$HOME/.claude/scripts/crun.js" "$@"

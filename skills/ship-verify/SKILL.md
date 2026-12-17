@@ -1,6 +1,6 @@
 ---
 name: ship-verify
-description: Generalized 'verify before declaring done' workflow. Use whenever about to claim a build/ship/deploy/commit task is complete. Verifies the actual artifact exists, is correct version, and is at the expected path — never trusts UP-TO-DATE messages, success-only outcomes, or "build succeeded" without checking the file. Especially important for APK/IPA builds, Vercel/Netlify deploys, gh-pages, npm publishes, and git push operations. Triggers on /ship-verify, "is it actually deployed?", "verify this shipped", "double-check the build worked", or autonomously before saying "done" on any side-effecting task.
+description: "Verify before declaring done: confirms the actual artifact exists, is the right version, and sits at the expected path — never trusts UP-TO-DATE, exit-zero, or \"build succeeded\". Essential for APK/IPA builds, Vercel/Netlify deploys, gh-pages, npm publish, git push. Triggers on /ship-verify, \"is it actually deployed?\", \"verify this shipped\", and autonomously before saying done on any side-effecting task."
 ---
 
 # /ship-verify — Verify before declaring done
@@ -11,10 +11,10 @@ Execute the relevant section based on what was shipped. Never trust the success 
 
 ## Why this exists
 
-The Claude Code Insights report (2026-05-13) flagged repeated "shipping" friction:
+Past sessions showed repeated "shipping" friction:
 - APK build reported `UP-TO-DATE` despite the output file being missing
 - Wrong APK folder (debug vs release) handed to user
-- v1.0.10 APK shipped that didn't match the Stitch design
+- An APK shipped that didn't match the design
 - Stale debug builds presented as fresh
 
 Root cause: trusting the build tool's exit code without checking the actual artifact. **A green exit code is necessary but not sufficient.** This skill is the structured "did the side effect actually happen?" pass.
@@ -28,15 +28,30 @@ Pick the matching section. If multiple apply, run each in order.
 | Artifact type | Section |
 |---------------|---------|
 | Build artifact (APK, IPA, .exe, dist/, .whl) | A |
+| Mobile app build or store submission (EAS, APK, IPA) | A — **start at A0, before building** |
 | Web deploy (Vercel, Netlify, gh-pages, Cloudflare Pages) | B |
 | Test suite "passing" claim | C |
 | Git operation (commit, push, PR merge) | D |
-| Android APK ship (combined A+B+D, project-specific) | E |
 | npm/pip/gem package publish | F |
 
 ---
 
 ## Section A — Build artifacts
+
+### A0 — Mobile app pre-build / pre-submit gate (run BEFORE the build)
+
+For an Expo/React-Native app, the expensive failures are the ones a finished binary cannot fix: a bundle identifier is **permanent** once the app reaches App Store Connect, and a rejected upload burns a whole review cycle. Two Expo apps failed this gate the first time it ran: one had no `ios.bundleIdentifier`, the other shipped a 2240×1920 non-square icon. Neither is visible in a device screenshot or a green build.
+
+1. **Completeness gate, with `--store`** (submission blockers escalate from warning to failure):
+   ```bash
+   node ~/.claude/skills/tactile/scripts/app-preflight.mjs --dir <project> --store
+   ```
+   **Exit 1 = do not build.** `eas build` will happily produce an unsubmittable binary; fix the FAILs first.
+2. **Guideline scan** — `app-store-review` (SK-135) for the rejection patterns a config-level gate cannot see (IAP, privacy/ATT, UGC moderation, private APIs).
+3. **Store mandates still current?** `wiki/app-dev/stack.md` carries the Apple build-SDK mandate and the two Play gates. Every row there is time-sensitive — re-verify against the primary source before a release rather than citing the page.
+4. **Listing assets ready and correct?** `skills/tactile/reference/store-listing.md` — the required screenshot size, the preview-video autoplay rules, and the alpha-channel asymmetry (Apple forbids it in screenshots, Play requires it in the icon). A binary that passes review still fails if nobody installs it.
+
+Only after A0 passes, build — then verify the artifact with the checks below.
 
 For any "I built X" claim:
 
@@ -59,6 +74,10 @@ For any "I built X" claim:
    - Flutter: `build/app/outputs/flutter-apk/app-debug.apk` vs `app-release.apk`
    - iOS: `build/.../Debug-iphoneos/` vs `Release-iphoneos/`
    - Cargo: `target/debug/` vs `target/release/`
+4b. **Android release bundle (.aab / release .apk): inspect what ships** (v10.22). Checks 16 KB page alignment of every 64-bit `.so` and scans every entry for leaked keys and credential files, without printing them; exit 1 = do not upload. Its JSON `notVerified` list goes into the verdict's `Not verified:` line.
+   ```bash
+   python ~/.claude/skills/tactile/scripts/aab-inspect.py <path/to/app-release.aab>
+   ```
 5. Report to user:
    ```
    ✅ Built <variant>: <path> (<size>, mtime <ago>)
@@ -74,7 +93,7 @@ For any "I built X" claim:
 
 ### B0 — Vercel / web deploy pre-flight (run BEFORE the deploy)
 
-The 2026-07 insights sweep caught three deploy blockers late (`5e1fa017`: edge-function over size limit, OG-image overflow) that were all visible locally. Before any `vercel --prod` / `netlify deploy`:
+A past sweep caught three deploy blockers late (edge-function over size limit, OG-image overflow) that were all visible locally. Before any `vercel --prod` / `netlify deploy`:
 
 1. **Full local build, and READ the output** — not just the exit code. Check per-function bundle sizes against the platform limits (Vercel edge functions 1–4MB depending on plan, serverless 250MB unzipped). A function over the limit builds fine locally and only fails at deploy.
    ```bash
@@ -155,41 +174,14 @@ For any "I pushed/merged/committed" claim:
    ```bash
    git branch -vv | grep "$(git branch --show-current)"
    ```
-
----
-
-## Section E — Android APK ship (combined)
-
-The full a private project pipeline from `a private project/CLAUDE.md`:
-
-```bash
-# 1. Build
-flutter build apk --release
-# Verify (Section A): file exists at build/app/outputs/flutter-apk/app-release.apk, mtime fresh
-
-# 2. Copy
-cp build/app/outputs/flutter-apk/app-release.apk \
-   ~/Documents/personal-projects/expense-tracker-landing/public/downloads/a private project.apk
-# Verify: target file exists, sha1sum matches source
-
-# 3. Commit + push (in landing repo)
-cd ~/Documents/personal-projects/expense-tracker-landing
-git add public/downloads/a private project.apk
-git commit -m "chore: update APK to $(grep 'version:' ../a private project/pubspec.yaml | head -1 | awk '{print $2}')"
-git push
-# Verify (Section D): branch up to date with origin
-
-# 4. Deploy to Vercel
-vercel --prod --yes
-# Verify (Section B): https://the user-a private project.vercel.app/downloads/a private project.apk returns 200
-
-# 5. Final sha1sum verify
-LOCAL_SHA=$(sha1sum build/app/outputs/flutter-apk/app-release.apk | awk '{print $1}')
-REMOTE_SHA=$(curl -sL https://the user-a private project.vercel.app/downloads/a private project.apk | sha1sum | awk '{print $1}')
-[ "$LOCAL_SHA" = "$REMOTE_SHA" ] && echo "✅ SHIPPED: hashes match" || echo "❌ HASH MISMATCH: deploy didn't propagate"
-```
-
-If any step fails, **stop and report which step**. Do not say "shipped" until step 5 prints the green checkmark.
+5. **Scope check before "done" on a fix** (v10.22; the fix-scope gates in rustdesk's AGENTS.md, AGPL-3.0, so the ideas only):
+   - **Trim the diff.** Every changed hunk in an existing file must be needed by the fix. Revert drive-by cleanup, refactors and fixes to bugs that were already there; list those as follow-ups instead.
+   - **Whitespace churn.** Compare the two stats. A file that drops out of the `-w` stat, or shows fewer lines there, carries formatting-only changes: revert those.
+     ```bash
+     git diff --stat; git diff -w --stat
+     ```
+   - **Regression surface.** The delivery names it on its own line: `Regression surface: <each existing file or code path whose behavior changed, and why it had to>`. New files don't count; `none` is a valid answer only for a purely additive change.
+   - **Stop-loss.** If review follow-ups grow the non-test diff by more than 50% over the first fix, or add a new kind of state (a timer, cache, flag or cross-component reference), stop and ask the user before going further.
 
 ---
 
@@ -211,6 +203,28 @@ For any "published to npm/pip/etc." claim:
 
 ---
 
+## Step 2 — Declare the verdict (mandatory, every run)
+
+Verification is not binary, and treating it as binary is the failure this step exists to stop. A run that checked four things and skipped the fifth reads *exactly* like a run that checked all five — unless the skipped one is named out loud. Close every `/ship-verify` with these three lines, in this order:
+
+```
+Verified:     <what was actually checked, with evidence — path + mtime, HTTP status, sha, test counts>
+Not verified: <every claim in scope that no check above proved — or "nothing">
+Verdict:      SHIP | REVISE
+```
+
+Rules:
+
+- **`Not verified:` is never omitted.** If it is genuinely empty, write `nothing`. An absent line is indistinguishable from an unexamined one, which is the entire problem.
+- It covers **anything the delivery asserts**, not just artifacts: an untested code path, a platform you could not run (release build, another OS, a device you don't have), a config you edited but never exercised, or a claim taken from a tool's own success message instead of an independent check.
+- **`REVISE` is the default whenever `Not verified:` contains something load-bearing** — load-bearing meaning that if it turned out wrong, the "shipped" claim is false. Naming a gap and shipping anyway is fine when the gap is cosmetic, but that has to be the user's call, made with the gap in front of them.
+- The three lines go **to the user in chat**, not only into a commit body or handoff block — buried there, they surface after the decision they were meant to inform.
+- **Negative conclusions are in scope.** "Unreachable", "not supported", "there's no way to do X" are claims that need the same treatment: a sweep that found nothing is a *finding pending*, not a fact, until you list what the sweep didn't cover.
+
+**Why this exists (added 2026-08-14).** Sections A–F all prove that something *is* there. None of them catch the opposite error: concluding something is impossible after a partial sweep. In the session that added this step, four fetch routes were tried against one URL, all four failed, and "the link is unreachable" went to the user as a conclusion — while the tool that read it in a single call had never been tried. Four checks passed and the answer was still wrong, because what *wasn't* checked went unnamed. `Not verified:` is the line that catches that class. See vault `KNOWLEDGE-231`.
+
+---
+
 ## Anti-patterns to flag (do not do these)
 
 - ❌ "Build succeeded, file should be at X" — without checking
@@ -218,6 +232,8 @@ For any "published to npm/pip/etc." claim:
 - ❌ "Deploy triggered" — without curling the URL
 - ❌ Trusting `Gradle UP-TO-DATE` after a code change (it's lying about the cache)
 - ❌ Saying "done" with no artifact verification at all
+- ❌ Dropping the `Not verified:` line because everything "felt" covered — write `nothing` explicitly or list the gaps
+- ❌ Reporting a **negative** conclusion ("unreachable", "not possible", "no such option") after a partial sweep, without naming what went unchecked
 
 ## When NOT to use this skill
 

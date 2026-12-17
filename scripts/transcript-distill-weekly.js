@@ -127,7 +127,7 @@ async function main() {
     `## Repeated mistakes & dead ends`,
     `0-3 bullets drawn ONLY from the dead-ends/decisions lines. If none repeat, write "None repeated this week."`,
     `## Proposed engineering entries`,
-    `0-3 blocks. Each block must be ready to paste into <your-vault-path>/wiki/engineering/patterns.md, errors.md, or solutions.md and follow this exact shape:`,
+    `0-3 blocks. Each block must be ready to paste into ~/Documents/Wiki/wiki/engineering/patterns.md, errors.md, or solutions.md and follow this exact shape:`,
     `TARGET: <patterns|errors|solutions>.md`,
     `## <short title>`,
     `**Date**: <today> | **Type**: <pattern|error|solution> | **Tags**: #... [MEDIUM]`,

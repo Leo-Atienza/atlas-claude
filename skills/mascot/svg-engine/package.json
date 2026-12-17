@@ -1,0 +1,13 @@
+{
+  "name": "atlas-mascot-svg-engine",
+  "private": true,
+  "type": "module",
+  "description": "ATLAS mascot skill, svg-engine lane: the Bloub/Maskot face engine plus a framework-agnostic SVG renderer. Copy into a project; no dependencies.",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "check": "node scripts/self-check.mjs"
+  }
+}

@@ -30,8 +30,7 @@
 const fs = require("fs");
 const path = require("path");
 
-const HOME = process.env.HOME || process.env.USERPROFILE;
-const WIKI_ROOT = process.env.ATLAS_WIKI_ROOT || path.join(HOME, "Documents", "Wiki");
+const WIKI_ROOT = require("../hooks/lib/paths").wikiParent(); // ATLAS_WIKI_ROOT honoured (F25)
 const WIKI_DIR = path.join(WIKI_ROOT, "wiki");
 const HOT = path.join(WIKI_DIR, "hot.md");
 // Namespaces that count as "the knowledge base". session-log (churning write-only
@@ -146,27 +145,15 @@ function build() {
 }
 
 // ── namespace _index.md regeneration ─────────────────────────────────
+// v10.31 (audit F35): the shared CRLF-safe reader — the local copy split on `---\n` only,
+// so a CRLF page (engineering/errors.md, preferences.md) got no topic/summary/updated.
+const { parseFrontmatter } = require("../hooks/lib/frontmatter");
 function frontmatter(file) {
-  let text;
   try {
-    text = fs.readFileSync(file, "utf8");
+    return parseFrontmatter(fs.readFileSync(file, "utf8")).data;
   } catch {
     return {};
   }
-  const m = text.match(/^---\n([\s\S]*?)\n---/);
-  if (!m) return {};
-  const fm = {};
-  let lastKey = null;
-  for (const line of m[1].split("\n")) {
-    const kv = line.match(/^([A-Za-z_][\w-]*):\s*(.*)$/);
-    if (kv) {
-      lastKey = kv[1];
-      fm[lastKey] = kv[2].replace(/^['"]|['"]$/g, "").trim();
-    } else if (lastKey && /^\s+\S/.test(line)) {
-      fm[lastKey] += " " + line.trim().replace(/^['"]|['"]$/g, ""); // folded multi-line scalar
-    }
-  }
-  return fm;
 }
 
 function regenIndex(ns) {

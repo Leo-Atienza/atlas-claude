@@ -14,7 +14,7 @@ metadata:
 
 Covers the full React Native upgrade workflow: template diffs via Upgrade Helper, dependency updates, Expo SDK steps, and common pitfalls.
 
-> **In the ATLAS app-dev system:** use this for **bare/ejected** React Native version bumps where native iOS/Android config (CocoaPods, Gradle, AppDelegate) must change. For a managed Expo project, prefer `upgrading-expo` — reach for this only once the project has ejected or needs native-side migration Expo's flow doesn't cover. (the user's default stack is Expo/EAS, so this skill triggers on bare-RN/native work, not the managed path.)
+> **In the ATLAS app-dev system:** use this for **bare/ejected** React Native version bumps where native iOS/Android config (CocoaPods, Gradle, AppDelegate) must change. For a managed Expo project, prefer `upgrading-expo` (named `expo-upgrade` in the current expo/skills pack) — reach for this only once the project has ejected or needs native-side migration Expo's flow doesn't cover. (The user's default stack is Expo/EAS, so this skill triggers on bare-RN/native work, not the managed path.)
 
 ## Typical Upgrade Sequence
 
@@ -41,7 +41,7 @@ grep -n "^diff --git" /tmp/rn-diff.diff
 npm install --prefix "$APP_DIR"
 cd "$APP_DIR/ios" && pod install
 # 4. Validate: both platforms must build successfully
-npx react-native build-android --mode debug --no-packager
+npx react-native build-android --mode debug
 xcodebuild -workspace "$APP_DIR/ios/App.xcworkspace" -scheme App -sdk iphonesimulator build
 ```
 

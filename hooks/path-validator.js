@@ -2,8 +2,16 @@
 /**
  * path-validator.js — PreToolUse hook for Read.
  *
- * Two responsibilities (merged 2026-05-15 — absorbed wave-2-contamination-guard.js
- * to save one Node bootstrap per Read):
+ * Three responsibilities (2026-05-15 merged wave-2-contamination-guard.js;
+ * v10.14 / 2026-09-02 absorbed cctools read_env_protection_hook.py — each merge
+ * saves one process spawn per Read):
+ *
+ *   0. Sensitive-file read block: denies Read of .env / .env.* files,
+ *      credential JSON files and private-key/certificate files (.pem .key
+ *      .p12 .pfx .jks .keystore). Was a separate Python hook costing ~416 ms
+ *      per Read through the WindowsApps python3 shim. Same rules, same deny
+ *      envelope; honors BYPASS_SAFETY_HOOKS=1 like the original; NOT gated
+ *      by isHookEnabled (safety check).
  *
  *   1. Blind-test contamination guard: blocks Read of `plans/_blind-tests/**`
  *      unless `BLIND_TEST_OPERATOR=1` (legacy `WAVE_2_OPERATOR=1` still works).
@@ -66,6 +74,48 @@ function injectPreToolContext(message) {
       additionalContext: message,
     },
   }));
+}
+
+// ── Sensitive-file read helpers ───────────────────────────────────────
+
+const SENSITIVE_BASENAMES = new Set([
+  '.credentials.json', 'credentials.json', 'service-account.json',
+  'service_account.json', 'client_secret.json', 'client_secrets.json',
+  '.netrc', '.git-credentials',
+]);
+const PRIVATE_KEY_NAME = /^id_(?:rsa|ed25519|ecdsa|dsa)$/;   // extensionless SSH private keys; id_*.pub stays readable
+const SENSITIVE_EXTS = ['.pem', '.key', '.p12', '.pfx', '.jks', '.keystore'];
+
+// Returns the deny reason for a sensitive path, or null. A bare "env" file is
+// deliberately NOT blocked — often unrelated (virtualenv dirs).
+function sensitiveReadReason(filePath) {
+  const basename = path.basename(filePath).toLowerCase();
+  if (basename === '.env' || basename.startsWith('.env.')) {
+    return [
+      'Blocked: Direct access to .env files is not allowed for security reasons.',
+      '',
+      'Reading .env files could expose sensitive API keys, passwords, and secrets.',
+      '',
+      'For safe inspection, use the `env-safe` command in Bash:',
+      '  - `env-safe list` - List all environment variable keys',
+      '  - `env-safe list --status` - Show keys with defined/empty status',
+      '  - `env-safe check KEY_NAME` - Check if a specific key exists',
+      '  - `env-safe shape` - Lengths, PEM lines, keys sharing a value (never values)',
+      '  - `--dir app --variant local` reads app/.env.local without naming it',
+      '',
+      'To view .env contents, please do so manually outside of Claude Code.',
+    ].join('\n');
+  }
+  if (SENSITIVE_BASENAMES.has(basename) || PRIVATE_KEY_NAME.test(basename) || /[\\/]\.aws[\\/]credentials$/i.test(filePath)) {
+    return `Blocked: '${basename}' likely contains credentials or secrets.\n\n` +
+      'Reading credential files could expose auth tokens, service account keys, or private keys.\n' +
+      'To inspect this file, do so manually outside of Claude Code.';
+  }
+  if (SENSITIVE_EXTS.some((ext) => basename.endsWith(ext))) {
+    return `Blocked: '${basename}' appears to be a private key or certificate file.\n\n` +
+      'To inspect this file, do so manually outside of Claude Code.';
+  }
+  return null;
 }
 
 // ── Contamination-guard helpers ───────────────────────────────────────
@@ -186,52 +236,80 @@ function findFuzzyMatches(rootDir, basename) {
 }
 
 // ── Main ──────────────────────────────────────────────────────────────
+// v10.31 (audit F17): run(data) for pre-tool-router.js; same order of checks.
+// §1b PRE-DIGEST injection removed (audit F21): it added 727–1,800 B of context
+// on every Read of a digested file while the Read still returned the whole file,
+// and 63 % of hits were stale. Digest generation stays (lib/digests.js, the
+// background worker) — `crun` and the local-LLM pipeline read it from
+// cache/digests/; nothing else consumed the injected text (grep PRE-DIGEST).
 
-readStdin((data) => {
-  if (data?.tool_name !== 'Read') process.exit(0);
-
+/** pre-tool-router contract: null | { deny } | { context } */
+function run(data) {
+  // Grep with content output reads files too (audit 2026-11-13 #24): a search aimed at a
+  // sensitive file, or at `.env*` through its glob, is refused like the Read would be.
+  if (data?.tool_name === 'Grep' && process.env.BYPASS_SAFETY_HOOKS !== '1') {
+    const { path: target, glob } = data.tool_input || {};
+    const reason = (typeof target === 'string' && sensitiveReadReason(target)) ||
+      (typeof glob === 'string' && /(?:^|[\\/{,*])\.env(?![\w])/i.test(glob) && sensitiveReadReason('.env'));
+    if (!reason) return null;
+    logDenial('path-validator', 'Grep', `Sensitive file search blocked: ${target || glob}`, { session_id: data.session_id });
+    return { deny: reason };
+  }
+  if (data?.tool_name !== 'Read') return null;
   const filePath = data?.tool_input?.file_path;
-  if (!filePath || typeof filePath !== 'string') process.exit(0);
+  if (!filePath || typeof filePath !== 'string') return null;
+
+  // 0. Sensitive-file read block — always runs (safety); bypassable only via
+  //    BYPASS_SAFETY_HOOKS=1, like the cctools Python hook it replaced.
+  if (process.env.BYPASS_SAFETY_HOOKS !== '1') {
+    const reason = sensitiveReadReason(filePath);
+    if (reason) {
+      logDenial('path-validator', data.tool_name, `Sensitive file read blocked: ${filePath}`);
+      return { deny: reason };
+    }
+  }
 
   // 1. Contamination guard — always runs, regardless of isHookEnabled
   if (isUnderBlindTestDir(filePath) && !isOperatorBypass()) {
     const cwd = data.cwd || process.cwd();
-    if (isClaudeRepoCwd(cwd)) {
-      injectPreToolContext(buildSoftWarnMessage(filePath));
-      process.exit(0);
-    }
+    if (isClaudeRepoCwd(cwd)) return { context: buildSoftWarnMessage(filePath) };
     logDenial('path-validator', data.tool_name, `Blind-test contamination guard blocked: ${filePath}`);
-    blockTool(buildBlockMessage(filePath));
-    process.exit(0);
+    return { deny: buildBlockMessage(filePath) };
   }
 
   // 2. Path-not-found guidance — feature-flagged
-  if (!isHookEnabled('path-validator')) process.exit(0);
-  if (filePath.length > MAX_PATH_LEN) process.exit(0);
-  if (SKIP_SUBSTRINGS.some(s => normalizePath(filePath).includes(s))) process.exit(0);
-  if (existsSync(filePath)) process.exit(0);
+  if (!isHookEnabled('path-validator')) return null;
+  if (filePath.length > MAX_PATH_LEN) return null;
+  if (SKIP_SUBSTRINGS.some(s => normalizePath(filePath).includes(s))) return null;
+  if (existsSync(filePath)) return null;
 
   const basename = path.basename(filePath);
-  const cwd = process.cwd();
+  const cwd = data.cwd || process.cwd();
   const matches = findFuzzyMatches(cwd, basename);
-
-  let guidance;
   if (matches.length > 0) {
     const list = matches.slice(0, MAX_FUZZY_MATCHES).map(m => `  • ${m}`).join('\n');
-    guidance = [
+    return { context: [
       `PATH NOT FOUND: ${filePath}`,
       `The Read will fail. ${matches.length} fuzzy match(es) for "${basename}" in ${cwd}:`,
       list,
       `Consider one of these instead. If none match, the file truly doesn't exist — check git history or verify the path before retrying.`,
-    ].join('\n');
-  } else {
-    guidance = [
-      `PATH NOT FOUND: ${filePath}`,
-      `The Read will fail and no fuzzy matches were found in ${cwd}.`,
-      `The file does not exist in this workspace. Verify the path (case-sensitive on Linux/Mac, case-insensitive on Windows), check git history (\`git log --all --follow -- <path>\`), or ask the user where to look. Do not retry with another guess.`,
-    ].join('\n');
+    ].join('\n') };
   }
+  return { context: [
+    `PATH NOT FOUND: ${filePath}`,
+    `The Read will fail and no fuzzy matches were found in ${cwd}.`,
+    `The file does not exist in this workspace. Verify the path (case-sensitive on Linux/Mac, case-insensitive on Windows), check git history (\`git log --all --follow -- <path>\`), or ask the user where to look. Do not retry with another guess.`,
+  ].join('\n') };
+}
 
-  injectPreToolContext(guidance);
-  process.exit(0);
-});
+module.exports = { run, sensitiveReadReason, findFuzzyMatches };
+
+if (require.main === module) {
+  readStdin((data) => {
+    const r = run(data || {});
+    if (!r) process.exit(0);
+    if (r.deny) blockTool(r.deny);
+    else injectPreToolContext(r.context);
+    process.exit(0);
+  });
+}

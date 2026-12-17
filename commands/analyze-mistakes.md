@@ -61,9 +61,9 @@ else:
 
 ```bash
 # Count and list existing KNOWLEDGE-NNN entries in the vault
-ls <your-vault-path>/wiki/engineering/errors.md 2>/dev/null | wc -l
+ls ~/Documents/Wiki/wiki/engineering/errors.md 2>/dev/null | wc -l
 echo "---"
-grep "^## KNOWLEDGE-" <your-vault-path>/wiki/engineering/errors.md 2>/dev/null
+grep "^## KNOWLEDGE-" ~/Documents/Wiki/wiki/engineering/errors.md 2>/dev/null
 ```
 
 Read each `KNOWLEDGE-NNN` error entry in `wiki/engineering/errors.md`. Look for: (v8.14: "G-ERR topic files" were the retired pre-v8.0.0 storage)
@@ -93,7 +93,14 @@ Check: Were any existing error-entry rules violated this week?
 
 ### Error Entries Being Violated (already have rules, still happening)
 - KNOWLEDGE-{NNN}: {name} — violated {N} times this week
-  → Recommendation: Convert to hook / add to rules/ file
+  → Mechanical (a check could catch it): hook, lint or CI check. First confirm an existing check isn't just unwired.
+  → Judgement call: a reviewer standard in the skill or rules file where the decision is made.
+
+### Rules That Change Nothing
+- {file}: {rule} — still violated as often as before it was added, or restates default behaviour → rewrite or remove
+
+### Missing Information
+- {what the agent needed and didn't have, e.g. dev-server logs, the failing test's output} → where to surface it
 
 ### Clusters (systemic issues)
 - {tag}: {N} related error entries — consider a unified prevention strategy
@@ -104,6 +111,8 @@ Check: Were any existing error-entry rules violated this week?
 ### Stale Topics (>90 days, may no longer apply)
 - KNOWLEDGE-{NNN}: {name} — last updated {date}
 ```
+
+The mechanical-vs-judgement split, "Rules That Change Nothing" and "Missing Information" come from mattpocock/skills `retro` (MIT; v10.22).
 
 ## Step 6: Offer Actions
 

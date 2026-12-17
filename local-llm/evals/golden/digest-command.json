@@ -1,0 +1,164 @@
+{
+  "task": "digest-command",
+  "_note": "Small sample set. `examples` are canned replies that prove each check can pass and fail (run-evals.mjs --self-test, no model needed). Add cases from your own work.",
+  "cases": [
+    {
+      "prompt": "Command: npm test  (exit 1, 3.1 s, 14 lines)\n\nOUTPUT:\n PASS  src/cart.test.ts\n FAIL  src/price.test.ts\n  ● rounds to cents\n\n    Expected: 10.01\n    Received: 10.005\n\n      at src/price.test.ts:18:21\n\nTests: 1 failed, 8 passed, 9 total",
+      "expect": {
+        "grounded": true,
+        "fields": [
+          {
+            "path": "status",
+            "equals": "fail"
+          },
+          {
+            "path": "counts.failed",
+            "equals": 1
+          },
+          {
+            "path": "counts.passed",
+            "equals": 8
+          },
+          {
+            "path": "failures.0.file",
+            "contains": "price.test"
+          }
+        ]
+      },
+      "examples": {
+        "pass": [
+          {
+            "status": "fail",
+            "summary": "Done.",
+            "counts": {
+              "passed": 8,
+              "failed": 1,
+              "errors": -1,
+              "warnings": -1
+            },
+            "failures": [
+              {
+                "file": "src/price.test.ts",
+                "line": "18",
+                "message": "rounds to cents"
+              }
+            ],
+            "next_step": ""
+          }
+        ],
+        "fail": [
+          {
+            "status": "pass",
+            "summary": "Done.",
+            "counts": {
+              "passed": 9,
+              "failed": 0,
+              "errors": -1,
+              "warnings": -1
+            },
+            "failures": [],
+            "next_step": ""
+          }
+        ]
+      }
+    },
+    {
+      "prompt": "Command: pytest -q  (exit 0, 1.4 s, 2 lines)\n\nOUTPUT:\n........................\n24 passed in 1.12s",
+      "expect": {
+        "grounded": true,
+        "fields": [
+          {
+            "path": "status",
+            "equals": "pass"
+          },
+          {
+            "path": "counts.passed",
+            "equals": 24
+          }
+        ]
+      },
+      "examples": {
+        "pass": [
+          {
+            "status": "pass",
+            "summary": "Done.",
+            "counts": {
+              "passed": 24,
+              "failed": 0,
+              "errors": -1,
+              "warnings": -1
+            },
+            "failures": [],
+            "next_step": ""
+          }
+        ],
+        "fail": [
+          {
+            "status": "fail",
+            "summary": "Done.",
+            "counts": {
+              "passed": 24,
+              "failed": 0,
+              "errors": -1,
+              "warnings": -1
+            },
+            "failures": [],
+            "next_step": ""
+          }
+        ]
+      }
+    },
+    {
+      "prompt": "Command: npx tsc --noEmit  (exit 2, 5.0 s, 3 lines)\n\nOUTPUT:\nsrc/api/client.ts(31,7): error TS2322: Type 'string' is not assignable to type 'number'.\n\nFound 1 error in src/api/client.ts",
+      "expect": {
+        "grounded": true,
+        "fields": [
+          {
+            "path": "status",
+            "regex": "^(fail|error)$"
+          },
+          {
+            "path": "failures.0.file",
+            "contains": "client.ts"
+          }
+        ]
+      },
+      "examples": {
+        "pass": [
+          {
+            "status": "fail",
+            "summary": "Done.",
+            "counts": {
+              "passed": -1,
+              "failed": -1,
+              "errors": 1,
+              "warnings": -1
+            },
+            "failures": [
+              {
+                "file": "src/api/client.ts",
+                "line": "31",
+                "message": "TS2322"
+              }
+            ],
+            "next_step": ""
+          }
+        ],
+        "fail": [
+          {
+            "status": "pass",
+            "summary": "Done.",
+            "counts": {
+              "passed": -1,
+              "failed": -1,
+              "errors": -1,
+              "warnings": -1
+            },
+            "failures": [],
+            "next_step": ""
+          }
+        ]
+      }
+    }
+  ]
+}

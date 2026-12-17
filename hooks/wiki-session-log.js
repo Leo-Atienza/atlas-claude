@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // hooks/wiki-session-log.js
 //
-// Stop hook — appends a session entry to
-//   <your-vault-path>/wiki/session-log/<project>/<YYYY-MM-DD>.md
+// SessionEnd hook (was Stop until v10.31, audit F19: it appended a vault entry on
+// EVERY turn; SessionEnd fires once, with the same session_id payload) — appends a session entry to
+//   ~/Documents/Wiki/wiki/session-log/<project>/<YYYY-MM-DD>.md
 // where <project> is the cwd basename (leading dot stripped so Obsidian
 // doesn't hide the folder; e.g. `.claude` → `claude`).
 //
@@ -21,7 +22,7 @@
 //   2. wiki-session-log.js        — THIS HOOK — writes vault daily entry
 //   3. session-transcript-log.py  — writes distilled transcript (async since v8.14.1)
 //
-// Idle skip: no digest, no todos, no commits → silently skip. Same heuristic as
+// Idle skip: no digest, no commits → silently skip. Same heuristic as
 // memory-episodic-write.js. Don't pollute the daily journal with no-op sessions.
 //
 // Fail-open: errors are written to stderr but NEVER block session shutdown.
@@ -33,7 +34,7 @@ const path = require('path');
 const os = require('os');
 // Session-state readers unified into lib/session (2026-06-09) — this hook,
 // session-handoff.js, and recall.js previously carried private copies.
-const { readHandoff, readTodos, getDigest } = require('./lib/session');
+const { readHandoff, getDigest } = require('./lib/session');
 
 const HOME = os.homedir();
 const VAULT_LOG_DIR = path.join(HOME, 'Documents', 'Wiki', 'wiki', 'session-log');
@@ -54,11 +55,11 @@ function parseSessionId() {
 }
 
 function escapeMd(s) {
-  // Avoid breaking Obsidian rendering on stray pipes/backticks in todo text
+  // Avoid breaking Obsidian rendering on stray pipes in commit subjects
   return String(s || '').replace(/\|/g, '\\|').replace(/\n/g, ' ');
 }
 
-function buildEntry({ sessionId, digest, todos, handoff, time }) {
+function buildEntry({ sessionId, digest, handoff, time }) {
   // Header omits "in `<cwd>`" — the per-project folder name conveys that now.
   const shortId = sessionId.slice(0, 8);
 
@@ -70,8 +71,6 @@ function buildEntry({ sessionId, digest, todos, handoff, time }) {
   const meta = [];
   if (handoff?.branch) meta.push(`branch \`${handoff.branch}\``);
   if (handoff?.changes && handoff.changes !== '0') meta.push(`${handoff.changes} uncommitted`);
-  if (todos.completed.length) meta.push(`${todos.completed.length} todo${todos.completed.length === 1 ? '' : 's'} done`);
-  if (todos.in_progress.length) meta.push(`${todos.in_progress.length} in progress`);
   if (meta.length) {
     lines.push(`_${meta.join(' · ')}_`);
     lines.push('');
@@ -80,19 +79,6 @@ function buildEntry({ sessionId, digest, todos, handoff, time }) {
   if (handoff?.commits.length) {
     lines.push('**Commits this session:**');
     for (const c of handoff.commits.slice(0, 3)) lines.push(`- ${escapeMd(c)}`);
-    lines.push('');
-  }
-
-  if (todos.completed.length) {
-    lines.push('**Done:**');
-    for (const t of todos.completed.slice(0, 8)) lines.push(`- ${escapeMd(t)}`);
-    if (todos.completed.length > 8) lines.push(`- _…${todos.completed.length - 8} more_`);
-    lines.push('');
-  }
-
-  if (todos.in_progress.length) {
-    lines.push('**Carrying over:**');
-    for (const t of todos.in_progress.slice(0, 5)) lines.push(`- ${escapeMd(t)}`);
     lines.push('');
   }
 
@@ -145,14 +131,11 @@ function main() {
 
   const cwd = process.cwd();
   const digest = getDigest(sessionId);
-  const todos = readTodos();
   const handoff = readHandoff(cwd);
 
   // Idle skip — same heuristic as memory-episodic-write.js
   const isIdle =
     !digest &&
-    todos.completed.length === 0 &&
-    todos.in_progress.length === 0 &&
     (!handoff || (!handoff.commits.length && (!handoff.changes || handoff.changes === '0')));
   if (isIdle) return;
 
@@ -166,7 +149,7 @@ function main() {
   const dailyFile = path.join(projectDir, `${dateStr}.md`);
   ensureDailyFile(dailyFile, dateStr, project);
 
-  const entry = buildEntry({ sessionId, digest, todos, handoff, time });
+  const entry = buildEntry({ sessionId, digest, handoff, time });
   fs.appendFileSync(dailyFile, entry, 'utf8');
 
   // Refresh-on-write (v8.15): hot.md's only other refresh runs behind

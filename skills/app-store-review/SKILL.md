@@ -14,9 +14,20 @@ Comprehensive guide for evaluating iOS, macOS, tvOS, watchOS, and visionOS app c
 
 **Supports:** Swift, Objective-C, React Native, and Expo apps
 
-**Guidelines current through:** Apple's June 8, 2026 App Review Guidelines update.
+**Guidelines current through:** Apple's October 16, 2026 App Review Guidelines update (new 2.3.14 creative assets, new 2.5.19 hidden features, 3.1.1(a) entitlement bullets merged). The guidelines page carries a "Last Updated" line: if it is newer than this date, read the linked news post first and treat it as the authority.
 
-> **In the ATLAS app-dev system:** this is the pre-submission compliance gate. Run it **before** `expo-deployment` / EAS Submit (or `fastlane release`) ships a build — Apple Review applies to Expo/EAS apps too. It pairs with `ship-verify` (SK-128, "is the artifact real?") and `tactile`/`mobile-app-design` (HIG *design* compliance, distinct from these *review* rules). Findings are advisory — report rejection risks with the rule number; don't auto-rewrite app logic.
+## Upload requirements (checked before review even starts)
+
+App Store Connect rejects the upload itself when these are not met, so check them first:
+
+- [ ] Built with **Xcode 26 or later** against the iOS / iPadOS / tvOS / visionOS / watchOS **26 SDK** (required since 2026-04-28). Expo/EAS: the build image must be an Xcode 26 one.
+- [ ] iOS and iPadOS apps **target iOS 13 or later** (required since 2026-09-09).
+- [ ] **Privacy manifest** (`PrivacyInfo.xcprivacy`) declares an approved reason for every required-reason API the app or its third-party SDKs use, and the listed SDKs ship their own manifest and signature.
+- [ ] The updated **age rating questions** are answered in App Store Connect (required since 2026-01-31).
+
+Current list: <https://developer.apple.com/news/upcoming-requirements/>.
+
+> **In the ATLAS app-dev system:** this is the pre-submission compliance gate. Run it **before** `eas-release` / EAS Submit (or `fastlane release`) ships a build — Apple Review applies to Expo/EAS apps too. It pairs with `ship-verify` (SK-128, "is the artifact real?") and `tactile` (HIG *design* compliance, distinct from these *review* rules). Findings are advisory — report rejection risks with the rule number; don't auto-rewrite app logic.
 
 ## When to Apply
 
@@ -190,7 +201,8 @@ console.log('debug'); // Remove or wrap in __DEV__
 
 - [App Store Review Guidelines](https://developer.apple.com/app-store/review/guidelines/)
 - [Apple Developer Program License Agreement](https://developer.apple.com/support/terms/apple-developer-program-license-agreement/)
-- [June 8, 2026 App Review Guidelines update](https://developer.apple.com/news/?id=a233fmpw)
+- [October 16, 2026 App Review Guidelines update](https://developer.apple.com/news/?id=92th7e5i) (previous: [June 8, 2026](https://developer.apple.com/news/?id=a233fmpw))
+- [Upcoming requirements](https://developer.apple.com/news/upcoming-requirements/)
 - [Human Interface Guidelines](https://developer.apple.com/design/human-interface-guidelines/)
 - [App Store Connect Help](https://developer.apple.com/help/app-store-connect/)
 - [Apple Developer Documentation](https://developer.apple.com/documentation/)

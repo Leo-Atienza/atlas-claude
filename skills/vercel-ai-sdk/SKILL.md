@@ -1,285 +1,282 @@
 ---
 name: vercel-ai-sdk
-description: Vercel AI SDK 7 for Next.js 16 (v7 stable 2026-06-25) — generateText / generateObject / streamObject, Agent abstraction with tool loops (durable WorkflowAgent in v7), human-in-the-loop tool approval, useChat hook with structured tool UI. Provider-neutral (Anthropic, OpenAI, Google, Groq, etc.) but Anthropic-first. Verified package versions, RSC-safe patterns, edge runtime caveats.
-version: 1.0.0
+description: Vercel AI SDK 7 for Next.js 16 — streamText / generateText with Output.object for structured data, tools with inputSchema and stopWhen, ToolLoopAgent (durable WorkflowAgent in @ai-sdk/workflow), tool approval, useChat from @ai-sdk/react with message parts. Anthropic-first, provider-neutral. Samples checked against ai@7 types.
+version: 2.0.0
 license: MIT
 ---
 
 # Vercel AI SDK 7 for Next.js 16
 
-The TypeScript toolkit for AI features in Next.js apps — chat UI, structured outputs, agents with tool loops. Provider-neutral but works best with Anthropic Claude. ~20M weekly npm downloads, MIT, maintained by Vercel.
+The TypeScript toolkit for AI features in Next.js apps: chat UI, structured output, agents with tool loops. Provider-neutral; the samples use Anthropic.
 
-## Version pairing (verified 2026-07-04 via `npm view`)
+**Every sample below was checked against `ai@7.0.173` and `@ai-sdk/react@4.0.177` on 2026-11-14.** The SDK renames things at every major, so before writing code in a project: read its installed major (`npm ls ai`), and for anything not shown here read the current docs (`https://ai-sdk.dev/llms.txt`, or Context7 `/vercel/ai`). On a v4/v5/v6 project, do not paste these samples: run the codemod first (`npx @ai-sdk/codemod v7`) or follow that major's migration guide.
 
-| Package | Version | Notes |
+## Packages (verify with `npm view <pkg> version`)
+
+| Package | Line on 2026-11-14 | Notes |
 |---|---|---|
-| `ai` | `^7.0` | Core SDK + React hooks (`useChat`, `useCompletion`, `useObject`). v6 added the `Agent` abstraction; **v7 (stable 2026-06-25)** adds durable `WorkflowAgent` (survives deploys/restarts), stable tool approvals, redesigned telemetry (`@ai-sdk/otel`), MCP Apps. |
-| `@ai-sdk/anthropic` | latest | Anthropic provider. Default for new projects. |
-| `@ai-sdk/openai` | latest | OpenAI provider |
-| `@ai-sdk/google` | latest | Gemini provider |
-| `zod` | `^3.25` or `^4` | Peer dep for structured outputs and tool schemas (`ai@7` accepts `zod ^3.25.76 || ^4.1.8`; zod 4.4 is current) |
-
-> **v6 → v7:** the official codemod (`npx @ai-sdk/codemod`) automates most renames; migration guide is linked from the [AI SDK 7 changelog](https://vercel.com/changelog/ai-sdk-7). The patterns below were authored against v6 and carry into v7 (rename-level changes only) — when building, re-verify signatures against current docs via Context7.
-
-## Install
+| `ai` | 7.x | Core. **Node 22+ and ESM-only.** v7 stable since 2026-06-25. |
+| `@ai-sdk/react` | 4.x | `useChat`, `useObject`, `useCompletion`. **Separate install** (`ai/react` was removed in v5). |
+| `@ai-sdk/anthropic` | 4.x | Anthropic provider. Others: `@ai-sdk/openai`, `@ai-sdk/google`, `@ai-sdk/groq`, `@ai-sdk/xai`. |
+| `zod` | `^3.25.76` or `^4.1.8` | Peer dep for schemas. |
+| `@ai-sdk/workflow` + `workflow@5` | optional | Durable `WorkflowAgent`. |
+| `@ai-sdk/otel` | optional | OpenTelemetry spans and metrics. |
+| `@ai-sdk/rsc` | experimental | `createStreamableValue` lives here; the docs recommend AI SDK UI (`useChat`) for production. |
 
 ```bash
-npm install ai @ai-sdk/anthropic zod
-# optional alternates: @ai-sdk/openai @ai-sdk/google @ai-sdk/groq @ai-sdk/xai
+npm install ai @ai-sdk/react @ai-sdk/anthropic zod
 ```
 
-Add to `.env.local`:
+`.env.local`: `ANTHROPIC_API_KEY=` (never commit it; set it in the Vercel project env too).
 
-```bash
-ANTHROPIC_API_KEY=sk-ant-...
-```
+Model ids change: check <https://platform.claude.com/docs/en/about-claude/models/overview> before hardcoding one. On 2026-11-14 the current ids are `claude-sonnet-5-5` (default), `claude-haiku-5-5` (cheap and fast), `claude-opus-5-5`. `claude-sonnet-4-5` retires 2026-11-30: replace it wherever you find it.
 
-## Four primitives — pick the one that matches the shape of your output
+## Pick the call by the shape of the output
 
-| Function | Output | Use when |
-|---|---|---|
-| `generateText` | one string | One-shot completion, no streaming, no tools |
-| `streamText` | streamed string | Chat / autocompletion / anything where progressive render helps UX |
-| `generateObject` | one typed object (Zod) | One-shot structured output — extraction, classification, form-filling |
-| `streamObject` | streamed typed object | Long structured generations where partials can render (e.g. list of items) |
+| Need | Call |
+|---|---|
+| One string, no streaming | `generateText` |
+| Streamed text (chat, autocomplete) | `streamText` |
+| One typed object | `generateText({ output: Output.object({ schema }) })` → `result.output` |
+| Streamed typed object | `streamText({ output: Output.object({ schema }) })` → `partialOutputStream` |
+| Multi-step tool use, reusable | `ToolLoopAgent` |
 
-Plus the high-level: `Agent` for multi-step tool-using flows.
+`generateObject` and `streamObject` still exist but are deprecated since v6: do not write new code with them.
 
-## Pattern 1 — Simple chat route (streaming, no tools)
+## Pattern 1 — Chat route + `useChat`
 
-**`app/api/chat/route.ts`** — Edge-friendly streaming chat endpoint:
+**`app/api/chat/route.ts`**
 
 ```ts
-import { streamText } from 'ai';
+import {
+  streamText,
+  convertToModelMessages,
+  createUIMessageStreamResponse,
+  toUIMessageStream,
+  type UIMessage,
+} from 'ai';
 import { anthropic } from '@ai-sdk/anthropic';
 
-export const maxDuration = 30;        // Vercel hobby cap; Pro is 300
+export const maxDuration = 60; // seconds; see "Limits" below
 
 export async function POST(req: Request) {
-  const { messages } = await req.json();
+  const { messages }: { messages: UIMessage[] } = await req.json();
 
-  const result = await streamText({
-    model: anthropic('claude-sonnet-4-5'),
-    system: 'You are a concise assistant. Reply in 1-2 sentences.',
-    messages,
+  const result = streamText({
+    model: anthropic('claude-sonnet-5-5'),
+    instructions: 'You are a concise assistant. Reply in 1-2 sentences.',
+    messages: await convertToModelMessages(messages),
   });
 
-  return result.toUIMessageStreamResponse();
+  return createUIMessageStreamResponse({
+    stream: toUIMessageStream({ stream: result.stream }),
+  });
 }
 ```
 
-**`app/chat/page.tsx`** — Client UI with `useChat`:
+`useChat` posts `UIMessage[]`, so the route must convert them with `convertToModelMessages` (async). `streamText` returns at once: no `await`. This route trusts the request body as written; in a real app check the session first and validate the payload (trust boundary).
+
+**`app/chat/page.tsx`**
 
 ```tsx
 'use client';
 
-import { useChat } from 'ai/react';
+import { useChat } from '@ai-sdk/react';
+import { useState } from 'react';
 
 export default function Chat() {
-  const { messages, input, handleInputChange, handleSubmit, status } = useChat();
+  const [input, setInput] = useState('');
+  const { messages, sendMessage, status } = useChat();
 
   return (
-    <div className="mx-auto max-w-2xl p-4 space-y-4">
-      {messages.map((m) => (
-        <div key={m.id} className={m.role === 'user' ? 'text-right' : ''}>
-          <span className="inline-block rounded-lg bg-zinc-100 dark:bg-zinc-800 px-3 py-2">
-            {m.content}
-          </span>
+    <div className="mx-auto max-w-2xl space-y-4 p-4">
+      {messages.map((message) => (
+        <div key={message.id} className={message.role === 'user' ? 'text-right' : ''}>
+          {message.parts.map((part, i) =>
+            part.type === 'text' ? <p key={`${message.id}-${i}`}>{part.text}</p> : null,
+          )}
         </div>
       ))}
-      <form onSubmit={handleSubmit} className="flex gap-2">
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          sendMessage({ text: input });
+          setInput('');
+        }}
+        className="flex gap-2"
+      >
+        <label className="sr-only" htmlFor="chat-input">Message</label>
         <input
+          id="chat-input"
           className="flex-1 rounded border px-3 py-2"
           value={input}
-          onChange={handleInputChange}
-          placeholder="Ask anything…"
+          onChange={(e) => setInput(e.currentTarget.value)}
           disabled={status !== 'ready'}
         />
-        <button className="rounded bg-zinc-900 px-4 py-2 text-white">
-          Send
-        </button>
+        <button className="rounded px-4 py-2" disabled={status !== 'ready'}>Send</button>
       </form>
     </div>
   );
 }
 ```
 
-That's the minimum viable Claude chat in Next.js — about 40 lines total.
+`useChat` no longer owns the input (keep your own `useState`), and a message is a list of `parts`, not a `content` string. Initial history is the `messages` option.
 
-## Pattern 2 — Structured output (form-filling / extraction)
+## Pattern 2 — Structured output
 
 ```ts
-import { generateObject } from 'ai';
+import { generateText, Output } from 'ai';
 import { anthropic } from '@ai-sdk/anthropic';
 import { z } from 'zod';
 
-const PersonSchema = z.object({
+const personSchema = z.object({
   name: z.string(),
-  email: z.string().email(),
+  email: z.email(),
   age: z.number().int().min(0).max(120),
   interests: z.array(z.string()).max(5),
 });
 
 export async function extractPerson(text: string) {
-  const { object } = await generateObject({
-    model: anthropic('claude-sonnet-4-5'),
-    schema: PersonSchema,
+  const { output } = await generateText({
+    model: anthropic('claude-sonnet-5-5'),
+    output: Output.object({ schema: personSchema }),
     prompt: `Extract the person info from: ${text}`,
   });
-
-  // `object` is fully typed: { name: string; email: string; age: number; interests: string[] }
-  return object;
+  return output; // typed from the schema
 }
 ```
 
-Schema validation happens on the SDK side — if the model returns invalid JSON, the SDK retries automatically (configurable via `maxRetries`).
+Streaming the same shape: `const { partialOutputStream } = streamText({ model, output: Output.object({ schema }), prompt })`, then `for await (const partial of partialOutputStream)`. On the client, `useObject` from `@ai-sdk/react`. (`z.email()` is the Zod 4 form; on Zod 3 write `z.string().email()`.)
 
-## Pattern 3 — Streaming structured output
-
-```ts
-import { streamObject } from 'ai';
-
-const result = await streamObject({
-  model: anthropic('claude-sonnet-4-5'),
-  schema: z.object({
-    items: z.array(z.object({ title: z.string(), summary: z.string() })),
-  }),
-  prompt: 'Generate 5 blog post ideas about Next.js 16.',
-});
-
-// In a Server Action / Route Handler:
-for await (const partial of result.partialObjectStream) {
-  // partial.items may have 1, 2, 3, … entries as they stream in
-  console.log(partial);
-}
-```
-
-Pair with the `useObject` React hook for progressive UI render.
-
-## Pattern 4 — Tool use (model calls your functions)
+## Pattern 3 — Tools
 
 ```ts
-import { streamText, tool } from 'ai';
+import {
+  streamText,
+  tool,
+  isStepCount,
+  convertToModelMessages,
+  createUIMessageStreamResponse,
+  toUIMessageStream,
+  type UIMessage,
+} from 'ai';
 import { anthropic } from '@ai-sdk/anthropic';
 import { z } from 'zod';
 
 export async function POST(req: Request) {
-  const { messages } = await req.json();
+  const { messages }: { messages: UIMessage[] } = await req.json();
 
-  const result = await streamText({
-    model: anthropic('claude-sonnet-4-5'),
-    messages,
+  const result = streamText({
+    model: anthropic('claude-sonnet-5-5'),
+    messages: await convertToModelMessages(messages),
     tools: {
       getWeather: tool({
         description: 'Get the current weather for a city',
-        parameters: z.object({
-          city: z.string().describe('City name, e.g. "Toronto"'),
-        }),
-        execute: async ({ city }) => {
-          // Your actual implementation
-          const res = await fetch(`https://wttr.in/${city}?format=j1`);
-          const data = await res.json();
-          return { tempC: data.current_condition[0].temp_C, desc: data.current_condition[0].weatherDesc[0].value };
-        },
+        inputSchema: z.object({ city: z.string().describe('City name, e.g. "Paris"') }),
+        execute: async ({ city }) => fetchWeather(city), // your implementation
       }),
     },
-    maxSteps: 5,    // Allow up to 5 tool-call → model-respond → tool-call cycles
+    stopWhen: isStepCount(5), // default is isStepCount(1): the model calls the tool and stops
   });
 
-  return result.toUIMessageStreamResponse();
+  return createUIMessageStreamResponse({
+    stream: toUIMessageStream({ stream: result.stream }),
+  });
 }
 ```
 
-The model decides when to call `getWeather`. The SDK runs your `execute`, feeds the result back, and the model continues until it's done. `maxSteps` caps the loop.
+Three renames to remember: `inputSchema` (not `parameters`), `stopWhen: isStepCount(n)` (not `maxSteps`), `maxOutputTokens` (not `maxTokens`).
 
-## Pattern 5 — `Agent` abstraction (AI SDK 6+; v7 adds durable `WorkflowAgent`)
-
-For reusable agents — define once, use everywhere:
+## Pattern 4 — Reusable agent
 
 ```ts
-import { Agent } from 'ai';
+import { ToolLoopAgent, tool, isStepCount } from 'ai';
 import { anthropic } from '@ai-sdk/anthropic';
 import { z } from 'zod';
 
-export const researchAgent = new Agent({
-  model: anthropic('claude-sonnet-4-5'),
-  system: 'You are a research assistant. Cite sources for every claim.',
+export const researchAgent = new ToolLoopAgent({
+  model: anthropic('claude-sonnet-5-5'),
+  instructions: 'You are a research assistant. Cite a source for every claim.',
   tools: {
     webSearch: tool({
       description: 'Search the web',
-      parameters: z.object({ query: z.string() }),
-      execute: async ({ query }) => fetchSearchResults(query),
-    }),
-    saveNote: tool({
-      description: 'Save a research note',
-      parameters: z.object({ title: z.string(), body: z.string() }),
-      execute: async ({ title, body }) => db.notes.create({ data: { title, body } }),
+      inputSchema: z.object({ query: z.string() }),
+      execute: async ({ query }) => fetchSearchResults(query), // your implementation
     }),
   },
-  maxSteps: 10,
+  stopWhen: isStepCount(10), // default for ToolLoopAgent is 20
 });
 
-// Use it:
-const result = await researchAgent.generate({ prompt: 'Research Next.js 16 cache components and save 3 notes.' });
+const result = await researchAgent.generate({ prompt: 'Research Cache Components and list 3 facts.' });
 ```
 
-## Human-in-the-loop tool approval (AI SDK 6+; stable in v7)
+In v7 `Agent` is only a type; the class is `ToolLoopAgent`. For an agent that must survive a deploy or a restart, use `WorkflowAgent` from `@ai-sdk/workflow` (`npm install @ai-sdk/workflow workflow@5`): each tool call becomes a durable step. Read <https://ai-sdk.dev/docs/agents/workflow-agent> first.
+
+## Human approval before a tool runs
+
+Server: add `toolApproval` next to `tools` on `streamText`, `generateText` or `ToolLoopAgent`:
 
 ```ts
-tool({
-  description: 'Send an email',
-  parameters: z.object({ to: z.string(), subject: z.string(), body: z.string() }),
-  // Mark as requiring approval — model proposes the call, UI surfaces it for human confirm
-  experimental_toolApproval: 'required',
-  execute: async (params) => sendEmail(params),
-});
+toolApproval: { sendEmail: 'user-approval' },
 ```
 
-Pair with the `<ToolApproval>` UI component from `ai/react` to render an approve/deny button in chat.
+Client: a tool part arrives in state `approval-requested`; answer it with `addToolApprovalResponse` from `useChat`:
 
-## RSC + streaming considerations
-
-- **`useChat` is a Client Component hook.** Pages that use it need `'use client'`.
-- **Route handlers** (`app/api/.../route.ts`) are fine for streaming — they run on the server but stream chunks to the client.
-- **React Server Components** can `generateText` / `generateObject` directly (no streaming) and render the result statically. That's the cheapest pattern when you don't need real-time UX.
-- **Server Actions** can stream via `createStreamableValue`. Useful for "click button → see response progressively" without a separate API route.
-
-## Edge runtime caveats
-
-```ts
-export const runtime = 'edge';     // Optional — most AI SDK code runs on edge
+```tsx
+const { messages, addToolApprovalResponse } = useChat();
+// inside message.parts.map(...):
+if (part.type === 'tool-sendEmail' && part.state === 'approval-requested') {
+  return (
+    <div key={part.toolCallId}>
+      <button onClick={() => addToolApprovalResponse({ id: part.approval.id, approved: true })}>Approve</button>
+      <button onClick={() => addToolApprovalResponse({ id: part.approval.id, approved: false })}>Deny</button>
+    </div>
+  );
+}
 ```
 
-`@ai-sdk/anthropic`, `@ai-sdk/openai`, `@ai-sdk/google` all work on edge. Caveat: if your tool `execute` reaches a DB driver (postgres, mysql2) that uses Node APIs, leave the route on the default Node runtime.
+The client sends the whole history each turn, so a modified client could fake an approval. For a tool with real side effects (email, payment, delete) also set `experimental_toolApprovalSecret` from an env var on the server: see <https://ai-sdk.dev/docs/ai-sdk-ui/chatbot-tool-usage>.
 
-## Cost / latency knobs
+## Where it runs
+
+- `useChat` is a client hook: the file needs `'use client'`.
+- A Server Component can call `generateText` directly and render the result (cheapest when no live typing effect is needed).
+- With Cache Components on (the `create-next-app` default since Next 16.4) the edge runtime is not supported and the docs say to remove every `export const runtime`: leave the route on the default Node runtime. A tool that reaches a database needs Node anyway.
+
+## Limits and cost
 
 | Knob | Effect |
 |---|---|
-| `model: anthropic('claude-haiku-4-5')` | ~10× cheaper than Sonnet, faster, weaker reasoning |
-| `temperature: 0` | Deterministic — use for extraction, never for conversation |
-| `maxTokens: 256` | Bounds the response — cheap insurance against runaway costs |
-| `experimental_providerMetadata: { anthropic: { cacheControl: { type: 'ephemeral' } } }` | Prompt cache — huge cost win when the same system prompt repeats |
+| `maxDuration` | Vercel function limit. With Fluid compute (default): Hobby up to 300 s, Pro default 300 s and up to 800 s. Source: <https://vercel.com/docs/functions/configuring-functions/duration> |
+| `model: anthropic('claude-haiku-5-5')` | Much cheaper and faster than Sonnet, weaker reasoning. Check current prices on the models page. |
+| `temperature: 0` | For extraction and classification, not for conversation. |
+| `maxOutputTokens: 256` | Bounds the reply. |
+| Prompt cache | `providerOptions: { anthropic: { cacheControl: { type: 'ephemeral' } } }` on the message or message part that ends the stable prefix. Read hits from `usage.inputTokenDetails`. |
 
 ## Common bugs
 
 | Symptom | Cause | Fix |
 |---|---|---|
-| `Cannot find module 'ai/react'` | Old `ai` < 4 | Bump to `ai@^6` |
-| Tools never get called | Forgot `maxSteps` (defaults to 1, which only lets the model speak — no tool round-trip) | Set `maxSteps: 5` or higher |
-| Streaming text not appearing in UI | Route returned plain JSON, not `result.toUIMessageStreamResponse()` | Return the SDK's stream response object |
-| `generateObject` returns `null` for some fields | Schema too loose; model hallucinated | Tighten schema (use `.describe()` on fields, use enums where possible) |
-| `useChat` initialMessages flicker on refresh | Server-rendered HTML differs from client hook init | Pass `initialMessages` from RSC via `<ChatClient initialMessages={...} />` props |
+| `Cannot find module 'ai/react'` | Removed in v5 | `npm install @ai-sdk/react`, import from there |
+| `m.content` is undefined, nothing renders | Messages are `parts` | Map `message.parts`, render `part.text` for `type === 'text'` |
+| Type error on `parameters` / `maxSteps` / `maxTokens` | v4 names | `inputSchema` / `stopWhen: isStepCount(n)` / `maxOutputTokens` |
+| Model calls the tool, then silence | Default `stopWhen` is one step | `stopWhen: isStepCount(5)` |
+| Model sees no history, or a validation error on messages | UI messages passed straight through | `messages: await convertToModelMessages(messages)` |
+| `require is not defined` / `ERR_REQUIRE_ESM` | v7 is ESM-only, Node 22+ | Use `import`; upgrade Node |
+| Deprecation warning on `toUIMessageStreamResponse()` | Deprecated in v7 | `createUIMessageStreamResponse({ stream: toUIMessageStream({ stream: result.stream }) })` |
+| System message rejected | v7 rejects system messages inside `messages` by default | Put the text in `instructions` |
 
-## When NOT to use AI SDK
+## When NOT to use the AI SDK
 
-- You only call ONE provider's API directly and don't need streaming UI helpers — the raw `@anthropic-ai/sdk` is slightly leaner
-- You need OpenTelemetry / tracing baked-in — use a higher-level framework (LangGraph, Mastra)
-- Browser-only (no server) — AI SDK assumes you have a server / route handler to keep API keys server-side
+- One provider, no streaming UI: the provider's own SDK (`@anthropic-ai/sdk`) is leaner.
+- Browser-only app with no server: there is nowhere safe to keep the API key.
 
-## Sources
+## Sources (read 2026-11-14)
 
-- [AI SDK docs](https://ai-sdk.dev/docs/introduction)
-- [AI SDK 6 announcement (Vercel blog)](https://vercel.com/blog/ai-sdk-6)
-- [`ai` on npm](https://www.npmjs.com/package/ai)
-- [`@ai-sdk/anthropic` provider](https://ai-sdk.dev/providers/ai-sdk-providers/anthropic)
+- [Next.js App Router quickstart](https://ai-sdk.dev/docs/getting-started/nextjs-app-router)
+- [Migration guide 7.0](https://ai-sdk.dev/docs/migration-guides/migration-guide-7-0), [6.0](https://ai-sdk.dev/docs/migration-guides/migration-guide-6-0), [5.0](https://ai-sdk.dev/docs/migration-guides/migration-guide-5-0)
+- [Generating structured data](https://ai-sdk.dev/docs/ai-sdk-core/generating-structured-data)
+- [Building agents](https://ai-sdk.dev/docs/agents/building-agents)
+- [Chatbot tool usage and approval](https://ai-sdk.dev/docs/ai-sdk-ui/chatbot-tool-usage)
+- [Anthropic provider](https://ai-sdk.dev/providers/ai-sdk-providers/anthropic)
+- `npm view ai version engines peerDependencies`

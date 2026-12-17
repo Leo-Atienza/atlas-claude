@@ -8,7 +8,7 @@ Cross-link: [glass-and-depth.md](glass-and-depth.md) for the restraint rules on 
 
 ## Pick ONE icon system and hold it
 
-Icons carry more of a mobile UI's character than any other element because they repeat everywhere. The rule: **choose one system and hold a consistent optical weight and fill state.** Mixing a filled icon next to an outline icon in the same row is the SK-126 "common mistakes" #7 tell — it reads as someone grabbing icons from three packs.
+Icons carry more of a mobile UI's character than any other element because they repeat everywhere. The rule: **choose one system and hold a consistent optical weight and fill state.** Mixing a filled icon next to an outline icon in the same row is the "common mistakes" #7 tell in [design-principles.md](design-principles.md) — it reads as someone grabbing icons from three packs.
 
 Choose one of:
 

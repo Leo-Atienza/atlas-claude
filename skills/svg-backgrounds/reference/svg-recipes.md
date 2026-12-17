@@ -363,6 +363,38 @@ Opaque staircase bands filling the full height — a bold, blocky full-bleed bac
 
 ---
 
+## 16. Liquid glass over the page (no library)
+
+Refraction for a glass card or nav over real page content (v10.22, harvest finding 51; the displacement idea from dashersw/liquid-glass-js, MIT, re-implemented as an SVG filter instead of its html2canvas snapshot). **Tested 2026-10-21 in Playwright's Chromium, Firefox and WebKit:** only Chromium renders an SVG filter inside `backdrop-filter`, and Firefox and WebKit drop a combined `url(#glass) blur(…)` declaration entirely, blur included. `@supports` can't tell them apart (the value parses everywhere). So the effect is two stacked layers: the lower one blurs in every engine, the upper one refracts in Chromium and renders nothing elsewhere, leaving the blur.
+
+```html
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <filter id="glass" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+    <feTurbulence type="fractalNoise" baseFrequency="0.012" numOctaves="2" seed="7" result="map"/>
+    <feDisplacementMap in="SourceGraphic" in2="map" scale="28" xChannelSelector="R" yChannelSelector="G"/>
+  </filter>
+</svg>
+<div class="glass">
+  <span class="glass-layer glass-blur" aria-hidden="true"></span>
+  <span class="glass-layer glass-refract" aria-hidden="true"></span>
+  <div class="glass-content">…</div>
+</div>
+```
+
+```css
+.glass { position: relative; border-radius: 24px; }
+.glass-layer { position: absolute; inset: 0; border-radius: inherit; pointer-events: none; }
+.glass-blur { backdrop-filter: blur(14px) saturate(1.4); -webkit-backdrop-filter: blur(14px) saturate(1.4);
+  background: color-mix(in oklch, var(--surface) 55%, transparent); }
+.glass-refract { backdrop-filter: url(#glass); }   /* Chromium only; elsewhere this layer draws nothing */
+.glass-content { position: relative; }
+```
+
+- **Scale is the dial:** 10–20 reads as glass, 40+ as water. Raise `baseFrequency` for a finer ripple.
+- **Nothing behind it, nothing to see:** the layers only show what is painted behind `.glass`. A parent with `opacity`, `filter`, `mask` or its own `backdrop-filter` limits that to the parent's content.
+- **Cost:** every `backdrop-filter` re-composites what's behind it each frame. One or two glass surfaces per screen, never a scrolling list of them, and an opaque surface under `prefers-reduced-transparency: reduce` where the browser supports that query.
+- React projects: `liquid-glass-react` (impeccable signature-effects § C) stays the first choice there.
+
 ## Animating (optional, gated)
 
 Static SVG is the default. If a wave/peak/step *earns* gentle motion, animate a transform and

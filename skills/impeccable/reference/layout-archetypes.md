@@ -6,9 +6,11 @@
 
 Pick ONE archetype as the page skeleton. Commit to it fully — a half-committed archetype reads as indecision, not subtlety. Then break it deliberately in **exactly one place** (this is the structural expression of SKILL.md's bold-direction rule: intentionality, not intensity). One break is a statement; three breaks are noise.
 
-**Layout variance mandate:** never use the same archetype twice in a row across projects. If the last build was a bento grid, this one is not. Track it the same way you vary fonts.
+**Layout variance mandate — enforced since 2026-09:** never use the same archetype twice in a row across projects. If the last build was a bento grid, this one is not. The tracking that used to be hoped for now exists: every build stamps its archetype · genre · register · palette family · fonts into its primary stylesheet, `scripts/rotation-ledger.mjs` writes it to `.impeccable/log.json` and the cross-project ledger, and `check` refuses a pick that differs on fewer than two axes from the last build here or converges with the last five elsewhere — [build-ledger.md](build-ledger.md). On a contract-managed project (`design.md`) the mandate inverts: pages share the system.
 
-DO NOT blend two archetypes "for richness." DO NOT pick by personal habit — pick by content shape and register.
+**Genre before archetype.** Pick the genre first — editorial (silent default) · modern-minimal · atmospheric · playful ([build-ledger.md](build-ledger.md) § 3) — it narrows which of the shapes below fit and which nav/footer defaults route ([component-archetypes.md](component-archetypes.md)). The Register Split below is orthogonal to genre.
+
+DO NOT blend two archetypes "for richness." DO NOT pick by personal habit — pick by content shape and register. And never ship an archetype without its nav + hero + footer ids picked alongside — they are part of the page shape, not chrome.
 
 ## The Register Split
 
@@ -91,7 +93,7 @@ Classify the surface FIRST. The register decides which structural moves are lice
 </main>
 ```
 **Spacing rhythm:** single-purpose viewports — one dominant idea per fold, long scroll, drama spacing between beats (see whitespace scale below).
-**Premium vs slop:** premium choreographs each reveal to fit what it reveals — a chart draws, a photo parts, a number counts. Slop applies one identical fade-up entrance to every section. Scroll-driven implementation belongs to the gsap-advanced skill (SK-044) — don't hand-roll scroll observers.
+**Premium vs slop:** premium choreographs each reveal to fit what it reveals — a chart draws, a photo parts, a number counts. Slop applies one identical fade-up entrance to every section. Scroll-driven implementation belongs to the gsap skill (SK-042, `reference/scrolltrigger-and-react.md`) — don't hand-roll scroll observers.
 **AI-tell to avoid:** uniform section-entrance motion; numbered 01/02/03 markers when the order carries no information.
 
 ## 6. Marketing Z-Flow Landing — brand
@@ -165,6 +167,47 @@ Classify the surface FIRST. The register decides which structural moves are lice
 **AI-tell to avoid:** hero-metric rows, side-stripe status cards (absolute ban), sparkline garnish.
 
 ---
+
+## Extended shape vocabulary — 14 more page shapes
+
+The ten above are the ones worth full skeletons. This table is **vocabulary**, not a catalogue: names for
+page-level shapes that exist outside the defaults, so the shape gets *chosen* instead of defaulted into.
+Distilled from `nutlope/hallmark`'s macrostructure set (MIT, `13ac0ec`); the skill itself was not vendored —
+it is a competing entry point to impeccable, and only the naming was worth taking.
+
+Almost every mediocre AI page is one of three shapes: hero → three feature cards → CTA → footer, the Z-flow
+alternating split, or the centred-everything hero. The point of a longer list is to make the *third* option
+visible before committing.
+
+| Shape | What it is | Fits |
+|---|---|---|
+| **Stat-Led** | Hero is a single giant number; everything after supports or qualifies it | Data products, impact/results pages, benchmarks |
+| **Workbench** | Framed product screenshots are the primary content — a guided tour, not a pitch | Dev tools, apps whose value is visible in use |
+| **Conversational FAQ** | Bold questions, brief honest answers, often as accordions | Products with an objection to clear; pricing/trust pages |
+| **Manifesto** | Polemical large type; tells you what to believe before what to buy | Launches, opinionated tools, brand statements |
+| **Quote-Led** | Hero is a pull-quote with attribution — borrowed credibility first | Social-proof-heavy B2B, case-study hubs |
+| **Specimen** | Numbered margin labels, huge serif, asymmetric spans, hairlines, typographic CTA | Editorial, type foundry — **only when the brief says so** |
+| **Catalogue** | Uniform grid of variations of one thing; the page is an index of inventory | Palettes, typefaces, SKUs, template galleries |
+| **Letter** | First-person, written, intimate; opens with a greeting, no buttons in the fold | Founder notes, small-team products, personal projects |
+| **Index-First** | The page *is* a list of links; navigation as design, no hero | Directories, personal sites, wikis, link hubs |
+| **Narrative Workflow** | Numbered stages telling the story of use over time (1.0 → 2.0 → 3.0) | Onboarding, process/service explainers |
+| **Type Specimen** | The typeface *is* the design and the proof | Foundries, design systems with a custom face |
+| **Map / Diagram** | One large spatial diagram organises the page — flowchart, floor plan, system map | Architecture, infrastructure, anything spatial |
+| **Ecosystem Index** | Several discovery surfaces at once — featured / latest / by category / by people | Platforms and marketplaces where browsing *is* the value |
+| **Component Playground** | Interactive preview-and-code blocks as the primary content | Component libraries, docs, copy-paste UI kits |
+
+**Specimen is not a default.** It is the single most over-reached shape once a model learns it — numbered
+labels plus a huge serif reads as "designed" and can be applied to any brief, which is exactly why it stops
+meaning anything. Use it when the brief is genuinely editorial or foundry-adjacent, or when asked for by name.
+Two of its parts are **opt-in only, never default**, on any shape: the *eyebrow-left / heading-right* section
+head (S1 in [component-archetypes.md](component-archetypes.md)) and the *"01." numbered display beside a heading*
+— both read as templated-editorial tells on SaaS/product pages (the sharper form of AR-09 / AR-11). Prefer the
+stacked variant: number on its own line above the heading, same column.
+
+**Don't repeat a shape across consecutive projects.** Two pages built on the same skeleton read as the same
+page in different colours — a colour swap is not variety, structural distance is. If the last thing you built
+for this user was a Bento, build something else, or change the shape's variation knobs enough that the
+skeleton genuinely differs.
 
 ## Premium-Calm Whitespace Scale
 

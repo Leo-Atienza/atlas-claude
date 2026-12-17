@@ -2,8 +2,8 @@
 /**
  * check-contrast.mjs — compute every text/ground pair a build actually ships.
  *
- * Exists because a design spec that *claims* AA is worth nothing: on the
- * a real client build a warm gray was asserted AA-passing in five separate
+ * Exists because a design spec that *claims* AA is worth nothing: on one
+ * build a warm gray was asserted AA-passing in five separate
  * specs and measured 4.21:1 on one of its two grounds. Numbers come from the
  * shipped tokens, never from a sheet (web-dev/build-workflow.md § Contrast).
  *

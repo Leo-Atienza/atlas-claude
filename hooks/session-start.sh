@@ -1,16 +1,70 @@
 #!/bin/bash
-# SessionStart hook — slim version (rebuild 2026-04-06)
-# Sections: conflicts, handoff, version check, log rotation, health summary, debug cleanup, stale temp cleanup, weekly backup
+# SessionStart hook — slim version (rebuild 2026-04-06; spawn diet v10.14 2026-09-02)
+# Sections: age refs, handoff, version check, health summary, wiki context, KG,
+# cleanup engine, action-graph carryover, vault orientation, sous-chef, active
+# system, scheduled-cache refresh, drift proposer, weekly backup.
+# v10.14: every per-session housekeeping `find` moved into cleanup-runner rules
+# (session-hot-prune, cwd-handoffs-prune, chatty-logs-line-cap, scratchpad-prune,
+# tmp-artifacts-prune); single-file age checks use builtin -ot/-nt against
+# reference files; §4/§5 are one node process; §7i is one node process.
+# Measured 4.1 s → see SYSTEM_CHANGELOG [10.14.0] for the after number.
+# v10.15.3: the three read-only node consumers (§4/5, §7, §7i) are launched
+# together through process substitution and collected at their print positions
+# (same output, overlapped process creation); cat/grep/head/date spawns on the
+# per-start path replaced by builtins; the 7d/30d reference touches gated daily;
+# cleanup-runner's fs-walking rules daily via interval_hours. See [10.15.3].
 
 HOME_DIR="$HOME"
 CLAUDE_DIR="$HOME_DIR/.claude"
-NOW=$(date +%s)
+printf -v NOW '%(%s)T' -1   # epoch seconds via builtin (was a `date` spawn)
+
+# ─── 0. Age tests without `find` (v10.14) ───────────────────────────
+# `find -mtime` costs ~100-180 ms per spawn on MSYS; bash's builtin -ot/-nt
+# compares mtimes for free once a reference file carries the cutoff. Three
+# touches replace the six single-file finds this script used to run.
+# older_than <file> <ref> <find-mtime-arg>: true when <file> is missing or
+# older than the reference (find fallback if `touch -d` is unavailable).
+REF_1D="$CLAUDE_DIR/cache/.ref-1d"; REF_7D="$CLAUDE_DIR/cache/.ref-7d"; REF_30D="$CLAUDE_DIR/cache/.ref-30d"
+touch -d '1 day ago' "$REF_1D" 2>/dev/null
+# v10.15.3: the 7d/30d references only serve 7-day and 30-day gates, so day
+# precision is enough — refresh them once a day (marker older than the 1d
+# reference) instead of two more ~30 ms touch spawns on every start.
+REF_MARK="$CLAUDE_DIR/cache/.ref-refreshed"
+if [ ! -f "$REF_MARK" ] || [ "$REF_MARK" -ot "$REF_1D" ]; then
+  touch -d '7 days ago' "$REF_7D" 2>/dev/null; touch -d '30 days ago' "$REF_30D" 2>/dev/null; touch "$REF_MARK" 2>/dev/null
+fi
+older_than() {
+  if [ -f "$2" ]; then [ "$1" -ot "$2" ]
+  else [ ! -f "$1" ] || [ -n "$(find "$1" -mtime "$3" 2>/dev/null)" ]
+  fi
+}
+# emit_file <path>: print a file verbatim with builtins — `cat` is a ~30 ms
+# spawn on MSYS and this sits on the every-start path (v10.15.3).
+emit_file() { local _c=''; IFS= read -r -d '' _c < "$1" || true; printf '%s' "$_c"; }
+# emit_body <path> <max-lines>: the lines after the second `---` (frontmatter
+# closed), every `---` line dropped, capped — exactly what
+# `awk '/^---$/{c++; next} c>=2 {print}' | head -N` printed (v10.15.3, builtins).
+emit_body() {
+  local _c=0 _n=0 _l
+  while IFS= read -r _l || [ -n "$_l" ]; do
+    if [ "$_l" = "---" ]; then _c=$((_c + 1)); continue; fi
+    [ "$_c" -ge 2 ] || continue
+    printf '%s\n' "$_l"
+    _n=$((_n + 1)); [ "$_n" -ge "$2" ] && break
+  done < "$1"
+}
 
 # ─── 1. Session context (per-CWD handoff — no cross-project pollution) ─
 # Slug the CWD the same way session-stop.sh does so this session only sees
-# the handoff from the previous session *in this folder*.
+# the handoff from the previous session *in this folder*. Pure builtins since
+# v10.16 (was a ~30 ms sed spawn) — the SAME function text as session-stop.sh;
+# the smoke test asserts both against hooks/lib/slug.js cwdSlug().
 cwd_slug() {
-  printf '%s' "$1" | sed -e 's|[/\\:]|_|g' -e 's|__*|_|g' -e 's|^_||' -e 's|_$||'
+  local _s=$1
+  _s=${_s//[\/\\:]/_}
+  while [[ $_s == *__* ]]; do _s=${_s//__/_}; done
+  _s=${_s#_}; _s=${_s%_}
+  printf '%s' "$_s"
 }
 HANDOFFS_DIR="$CLAUDE_DIR/handoffs"
 CWD_SLUG=$(cwd_slug "$(pwd)")
@@ -20,27 +74,21 @@ SESSION_HOT_FILE="$CLAUDE_DIR/cache/session-hot/${CWD_SLUG}.md"
 # Prefer L1 hot cache (denser, ≤500 tokens) when fresh; fall back to L2 handoff.
 # Hot cache goes stale after 7 days — older sessions fall through to handoff
 # (which has its own 14-day prune in §1 below).
-if [ -f "$SESSION_HOT_FILE" ] && [ -z "$(find "$SESSION_HOT_FILE" -mtime +7 2>/dev/null)" ]; then
+if [ -f "$SESSION_HOT_FILE" ] && ! older_than "$SESSION_HOT_FILE" "$REF_7D" +7; then
   echo "SESSION HOT CACHE (per-CWD, L1):"
-  cat "$SESSION_HOT_FILE"
+  emit_file "$SESSION_HOT_FILE"
+  HOT_EMITTED=1   # its "Hot files" section is the action-graph working set: §7i skips the carryover
   echo ""
-  echo "Use /resume to continue where you left off."
+  echo "Use /continue to pick up where you left off."
 elif [ -f "$HANDOFF_FILE" ]; then
   echo "SESSION HANDOFF from previous session in this folder:"
-  cat "$HANDOFF_FILE"
-  echo "Use /resume to continue where you left off."
+  emit_file "$HANDOFF_FILE"
+  echo "Use /continue to pick up where you left off."
 fi
 
-# Prune stale hot cache entries (14d — same window as handoffs)
-SESSION_HOT_DIR="$CLAUDE_DIR/cache/session-hot"
-if [ -d "$SESSION_HOT_DIR" ]; then
-  find "$SESSION_HOT_DIR" -maxdepth 1 -name '*.md' -mtime +14 -delete 2>/dev/null || true
-fi
-
-# Prune stale per-CWD handoffs (14 days) so abandoned projects don't leak
-if [ -d "$HANDOFFS_DIR" ]; then
-  find "$HANDOFFS_DIR" -maxdepth 1 -name '*.md' -mtime +14 -delete 2>/dev/null || true
-fi
+# Stale hot-cache entries + per-CWD handoffs (14d) are pruned by the cleanup
+# engine (§7a) rules `session-hot-prune` / `cwd-handoffs-prune` since v10.14 —
+# two `find` spawns per session start folded into its single process.
 
 # One-time migration: retire the old global file so nothing stale remains
 STALE_GLOBAL="$CLAUDE_DIR/.last-session-handoff"
@@ -54,7 +102,7 @@ fi
 # SessionStart was the single largest §-cost. Gate to once/24h via file mtime;
 # an upgrade is still announced on the first session of the day after it lands.
 VERSION_FILE="$CLAUDE_DIR/.claude-code-version"
-if [ ! -f "$VERSION_FILE" ] || [ -n "$(find "$VERSION_FILE" -mtime +0 2>/dev/null)" ]; then
+if older_than "$VERSION_FILE" "$REF_1D" +0; then
   CURRENT_VER=$(claude --version 2>/dev/null | grep -oE '[0-9]+\.[0-9]+\.[0-9]+' | head -1)
   if [ -n "$CURRENT_VER" ]; then
     STORED_VER=$(cat "$VERSION_FILE" 2>/dev/null)
@@ -70,145 +118,45 @@ if [ ! -f "$VERSION_FILE" ] || [ -n "$(find "$VERSION_FILE" -mtime +0 2>/dev/nul
   fi
 fi
 
-# ─── 3. Log rotation (line-count cap: keep last 500 lines) ──────────
+# ─── 3. Log rotation → cleanup engine ───────────────────────────────
+# The 500-line cap on the ten chatty logs is the `chatty-logs-line-cap` rule
+# (in-process `line-cap` mode, every session) since v10.14 — this loop cost
+# ten `wc` + `tail` spawns per session start.
 LOGS_DIR="$CLAUDE_DIR/logs"
-if [ -d "$LOGS_DIR" ]; then
-  for logfile in "$LOGS_DIR"/hook-health.jsonl "$LOGS_DIR"/tool-failures.jsonl "$LOGS_DIR"/skill-usage.jsonl "$LOGS_DIR"/cleanup.jsonl "$LOGS_DIR"/local-llm-reads.jsonl "$LOGS_DIR"/action-graph-stats.jsonl "$LOGS_DIR"/subagent-stats.jsonl "$LOGS_DIR"/user-rejections.jsonl "$LOGS_DIR"/preview-health-gate.jsonl "$LOGS_DIR"/validator-sweep.jsonl; do
-    if [ -f "$logfile" ]; then
-      LINES=$(wc -l < "$logfile" 2>/dev/null || echo 0)
-      if [ "$LINES" -gt 500 ]; then
-        tail -500 "$logfile" > "${logfile}.tmp" && mv "${logfile}.tmp" "$logfile"
-      fi
-    fi
-  done
+
+# ─── 4/5. Error-pattern TTL + health summary — one process (v10.14) ──
+# hooks/session-health-summary.js replaces three inline `node -e` spawns:
+# 7-day TTL on logs/error-patterns.json (cap 100), then recurring errors
+# (count ≥ 5, top 3) + unhealthy / chronic tools from logs/tool-health.json
+# with the BENIGN / DIAGNOSED / resurface-every-5th-session logic unchanged.
+# Prints the HEALTH SUMMARY block itself, or nothing when clean. Fail-open.
+#
+# v10.15.3: this consumer, the §7 KG summary and the §7i action-graph carryover
+# are read-only and independent of everything between them, so all three are
+# launched here through process substitution and each is collected at its own
+# print position (`collect`) — process creation overlaps (~300 ms in sequence
+# → ~120 ms) while output order, content and fail-open behaviour are what the
+# sequential version produced. cleanup-runner (§7a), the scheduled-cache refresh
+# (§8·pre — write-beside-then-rename since v10.15.5, so a concurrent reader never
+# sees a torn file) and drift-proposer (§8a — reads what §7a and §8·pre wrote)
+# stay sequential on purpose: §8a must read this start's refresh, not the last one's.
+# collect <fd-var> <out-var>: read the job to EOF, close its fd, strip trailing
+# newlines exactly as $(...) would. A job that failed to start reads as empty.
+collect() {
+  local -n _fd="$1" _out="$2"
+  _out=''
+  IFS= read -r -d '' _out <&"$_fd" || true
+  exec {_fd}<&-
+  while [[ $_out == *$'\n' ]]; do _out=${_out%$'\n'}; done
+}
+exec {FD_HEALTH}< <(node "$CLAUDE_DIR/hooks/session-health-summary.js" 2>/dev/null)
+exec {FD_KG}< <(node "$CLAUDE_DIR/hooks/atlas-kg.js" summary "--cwd=$(pwd)" 2>/dev/null)   # v10.31 F22: this project's edges only
+AG_DIR="$CLAUDE_DIR/atlas-action-graph"
+if [ -d "$AG_DIR" ]; then
+  exec {FD_AG}< <(node "$CLAUDE_DIR/hooks/atlas-action-graph.js" carryover-for-cwd --cwd="$(pwd)" --hours=48 --n=5 2>/dev/null)
 fi
-
-# ─── 4. Error pattern TTL (remove entries older than 7 days) ────────
-EP_FILE="$LOGS_DIR/error-patterns.json"
-if [ -f "$EP_FILE" ]; then
-  node -e '
-    const fs = require("fs");
-    try {
-      const p = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
-      const cutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
-      let changed = false;
-      for (const [k, v] of Object.entries(p)) {
-        const lastSeen = new Date(v.last_seen || v.first_seen || 0).getTime();
-        if (lastSeen < cutoff) { delete p[k]; changed = true; }
-      }
-      const entries = Object.entries(p);
-      if (entries.length > 100) {
-        entries.sort(([,a],[,b]) => new Date(b.last_seen||0) - new Date(a.last_seen||0));
-        const kept = Object.fromEntries(entries.slice(0, 100));
-        fs.writeFileSync(process.argv[1], JSON.stringify(kept));
-      } else if (changed) {
-        fs.writeFileSync(process.argv[1], JSON.stringify(p));
-      }
-    } catch(e) {}
-  ' "$EP_FILE" 2>/dev/null
-fi
-
-# ─── 5. Health summary (surfaces recurring errors + unhealthy tools)
-health_messages=""
-
-if [ -f "$EP_FILE" ]; then
-  recurring=$(node -e '
-    try {
-      const p = JSON.parse(require("fs").readFileSync(process.argv[1],"utf8"));
-      const hot = Object.values(p).filter(e => e.count >= 5).sort((a,b) => b.count - a.count).slice(0,3);
-      if (hot.length) {
-        const lines = hot.map(e => "  " + e.tool + " (" + e.count + "x): " + (e.sample||"").slice(0,60));
-        console.log("Recurring errors:\n" + lines.join("\n"));
-      }
-    } catch(e) {}
-  ' "$EP_FILE" 2>/dev/null)
-  [ -n "$recurring" ] && health_messages="${health_messages}${recurring}\n"
-fi
-
-TH_FILE="$LOGS_DIR/tool-health.json"
-SUPPRESS_FILE="$LOGS_DIR/health-suppress.json"
-if [ -f "$TH_FILE" ]; then
-  unhealthy=$(node -e '
-    const fs = require("fs");
-    try {
-      const h = JSON.parse(fs.readFileSync(process.argv[1],"utf8"));
-      const suppressPath = process.argv[2];
-      let suppress = {};
-      try { suppress = JSON.parse(fs.readFileSync(suppressPath,"utf8")); } catch(_) {}
-
-      // Tools whose failures are dominated by transient/self-inflicted noise
-      // (test harness, EOF, ENOENT) rather than a tool defect. Their streak is
-      // tracked but never surfaced or counted, so they do not dilute the signal.
-      // StructuredOutput added 2026-06-09: its failures are Workflow-subagent
-      // schema-validation retries — the harness retries until the output
-      // validates, so they self-heal and are not a tool defect.
-      // PowerShell + Read added 2026-06-24: PowerShell failures are usage-level
-      // exit-1s (Unix-isms like `head`/`-MaxDepth` in PS, and foreign-project
-      // build scripts), and Read failures are EISDIR / file-not-found probes —
-      // both are operator/usage noise on a Windows host, not a tool defect.
-      const BENIGN = new Set(["Bash", "StructuredOutput", "PowerShell", "Read"]);
-      // Known-diagnosed chronic failures (v10.2 audit 2026-07-24): the nag used to
-      // say "investigate or disable" even after the cause was found, re-spending an
-      // investigation every 5 sessions. The diagnosis now rides along with the nag.
-      const DIAGNOSED = {
-        "mcp__Claude_Browser__computer": "diagnosed 2026-07-23, not a tool defect: Browser pane closed (only the user can open it) or data:-snapshot tab for files outside the project. Use shot.mjs headless instead; never retry-loop.",
-        "mcp__Claude_Browser__navigate": "same diagnosis family as computer: pane closed or dev server down. One tabs_context/preview_logs check, then shot.mjs.",
-      };
-      const RESURFACE_EVERY = 5; // re-show a chronic issue every Nth session, never permanently silent
-      if (h.tools) {
-        const cutoff = new Date(Date.now() - 48 * 3600 * 1000).toISOString();
-        const bad = Object.entries(h.tools)
-          .map(([t, v]) => {
-            const recent = (v.failures || []).filter(ts => ts > cutoff).length;
-            const isMcp = v.is_mcp || /^mcp__/.test(t);
-            return [t, recent, isMcp];
-          })
-          .filter(([, recent]) => recent >= 3)
-          .sort(([, a], [, b]) => b - a)
-          .slice(0, 8);
-
-        // Decay: only tools unhealthy THIS session carry a streak forward; any
-        // tool that recovered (dropped out of `bad`) is absent from newSuppress,
-        // so its streak resets to 0 instead of lingering forever.
-        const newSuppress = {};
-        let suppressed = 0;
-        const nativeShow = [];
-        const mcpShow = [];
-        const chronicShow = [];
-        for (const [t, n, isMcp] of bad) {
-          const streak = (suppress[t] || 0) + 1;
-          newSuppress[t] = streak;
-          if (BENIGN.has(t)) continue; // noise — tracked but never surfaced/counted
-          const server = isMcp ? (t.split("__")[1] || "unknown") : null;
-          const tag = isMcp ? " [server: " + server + "]" : "";
-          if (streak < 5) {
-            (isMcp ? mcpShow : nativeShow).push("  " + t + ": " + n + " failures (last 48h)" + tag);
-          } else if (streak % RESURFACE_EVERY === 0) {
-            // Chronic but periodically re-surfaced so it never stays silent forever.
-            const diag = DIAGNOSED[t];
-            chronicShow.push("  " + t + ": still failing after " + streak + " sessions (" + n + " in last 48h)" + tag + (diag ? " — known cause: " + diag : " — investigate or disable"));
-          } else {
-            suppressed++;
-          }
-        }
-        fs.writeFileSync(suppressPath, JSON.stringify(newSuppress));
-
-        const lines = [];
-        if (nativeShow.length) lines.push("Unhealthy tools:\n" + nativeShow.join("\n"));
-        if (mcpShow.length) lines.push("Unhealthy MCP tools (consider disabling in .mcp.json if not needed):\n" + mcpShow.join("\n"));
-        if (chronicShow.length) lines.push("Chronic tool issues:\n" + chronicShow.join("\n"));
-        if (suppressed > 0) lines.push("  (" + suppressed + " known chronic issue(s) suppressed)");
-        if (lines.length) console.log(lines.join("\n"));
-      }
-    } catch(e) {}
-  ' "$TH_FILE" "$SUPPRESS_FILE" 2>/dev/null)
-  [ -n "$unhealthy" ] && health_messages="${health_messages}${unhealthy}\n"
-fi
-
-if [ -n "$health_messages" ]; then
-  echo "HEALTH SUMMARY:"
-  echo -e "$health_messages"
-fi
+collect FD_HEALTH HEALTH_SUMMARY
+[ -n "$HEALTH_SUMMARY" ] && echo "$HEALTH_SUMMARY"
 
 # ─── 6. Project wiki context ───────────────────────────────────────
 CWD=$(pwd)
@@ -221,7 +169,7 @@ if [ -f "$CWD/wiki/index.md" ]; then
 fi
 
 # ─── 6a. Global wiki hot cache (Karpathy LLM Wiki pattern) ─────────
-# Surfaces the last 5 entries of <your-vault-path>/wiki/hot.md so the
+# Surfaces the last 5 entries of ~/Documents/Wiki/wiki/hot.md so the
 # global personal wiki is visible at session start, the way LIVING
 # MEMORY core is auto-injected (§7l). Gated by mtime — only prints if
 # hot.md was touched in the last 30 days. Stays silent when the wiki
@@ -232,17 +180,29 @@ WIKI_HOT="$HOME_DIR/Documents/Wiki/wiki/hot.md"
 # wiki-manage ingest path wrote hot.md, so the surface went dark ~2026-06-05
 # while engineering/personal pages were written daily). Self-throttled: skipped
 # while hot.md is <24h old; also runs if hot.md is missing. Fail-open.
-if [ ! -f "$WIKI_HOT" ] || [ -n "$(find "$WIKI_HOT" -mtime +0 2>/dev/null)" ]; then
+if older_than "$WIKI_HOT" "$REF_1D" +0; then
   node "$CLAUDE_DIR/scripts/wiki-hot-refresh.js" --quiet 2>/dev/null || true
 fi
-if [ -f "$WIKI_HOT" ] && [ -z "$(find "$WIKI_HOT" -mtime +30 2>/dev/null)" ]; then
-  WIKI_ROWS=$(grep -E '^\|' "$WIKI_HOT" 2>/dev/null \
-    | grep -v -E '^\|\s*-+|^\|\s*Page\s*\|' \
-    | head -5)
+if [ -f "$WIKI_HOT" ] && ! older_than "$WIKI_HOT" "$REF_30D" +30; then
+  # v10.15.3: the first five table rows that are neither the separator nor the
+  # header, with builtins — was a grep | grep | head pipeline (three spawns,
+  # ~90 ms) on every start.
+  WIKI_ROWS=''; _n=0; _seen='|'
+  while IFS= read -r _line || [ -n "$_line" ]; do
+    [[ $_line == '|'* ]] || continue
+    [[ $_line =~ ^\|[[:space:]]*-+ ]] && continue
+    [[ $_line =~ ^\|[[:space:]]*Page[[:space:]]*\| ]] && continue
+    # one row per page: hot.md is a touch log, and the same four append-only pages filled all five rows
+    _page="${_line#|}"; _page="${_page%%|*}"
+    [[ $_seen == *"|$_page|"* ]] && continue
+    _seen+="$_page|"
+    WIKI_ROWS+="${WIKI_ROWS:+$'\n'}$_line"
+    _n=$((_n + 1)); [ "$_n" -ge 5 ] && break
+  done < "$WIKI_HOT"
   if [ -n "$WIKI_ROWS" ]; then
-    echo "WIKI HOT CACHE (<your-vault-path>/wiki/hot.md, last 5 entries):"
+    echo "WIKI HOT CACHE (~/Documents/Wiki/wiki/hot.md, last 5 pages touched):"
     echo "$WIKI_ROWS"
-    echo "  Use /wiki-query <topic> or read <your-vault-path>/wiki/index.md for full catalog."
+    echo "  Use /recall <topic> to search the vault."
     echo ""
   fi
 fi
@@ -260,7 +220,7 @@ fi
 # throttled to 24h inside the script, so this is behaviour-preserving — it only
 # stops re-scanning the vault on every session within the window. Mirrors §6a.
 INGEST_STAMP="$CLAUDE_DIR/cache/wiki-ingest-check.stamp"
-if [ ! -f "$INGEST_STAMP" ] || [ -n "$(find "$INGEST_STAMP" -mtime +0 2>/dev/null)" ]; then
+if older_than "$INGEST_STAMP" "$REF_1D" +0; then
   PENDING_INGEST=$(node "$CLAUDE_DIR/scripts/wiki-ingest-pending.js" --surface 2>/dev/null)
   touch "$INGEST_STAMP" 2>/dev/null || true
   if [ -n "$PENDING_INGEST" ]; then
@@ -270,7 +230,7 @@ if [ ! -f "$INGEST_STAMP" ] || [ -n "$(find "$INGEST_STAMP" -mtime +0 2>/dev/nul
 fi
 
 # ─── 7. Atlas Knowledge Graph — inject recent facts ────────────────
-KG_SUMMARY=$(node "$CLAUDE_DIR/hooks/atlas-kg.js" summary 2>/dev/null)
+collect FD_KG KG_SUMMARY   # launched in §4/5 (v10.15.3)
 if [ -n "$KG_SUMMARY" ] && [ "$KG_SUMMARY" != "Knowledge graph empty." ]; then
   echo "$KG_SUMMARY"
 fi
@@ -283,41 +243,23 @@ fi
 # because it emits carryover text that must flow back to the session.
 node "$CLAUDE_DIR/hooks/cleanup-runner.js" 2>/dev/null || true
 
-# ─── 7i. Action-graph carryover + prune (Tier 3) ────────────────────
+# ─── 7i. Action-graph carryover (Tier 3) ─────────────────────────────
 # Carries forward the previous session's top-5 hot items if the state file
-# is < 48h old. Also prunes action-graph files > 7 days old.
-# §7f/§7g/§7h are already taken by Plans / Session-env / Cache efficiency.
-AG_DIR="$CLAUDE_DIR/atlas-action-graph"
-if [ -d "$AG_DIR" ]; then
-  # Prune stale session files (cheap — runs every SessionStart)
-  node "$CLAUDE_DIR/hooks/atlas-action-graph.js" prune --days=7 >/dev/null 2>&1 || true
-
-  # Snapshot prune (7-day retention, mv to trash instead of delete per "never rm" rule)
-  SNAP_TRASH="/c/tmp/trash/atlas-action-graph-snapshots"
-  if [ -d "$AG_DIR/snapshots" ]; then
-    mkdir -p "$SNAP_TRASH" 2>/dev/null || true
-    find "$AG_DIR/snapshots" -maxdepth 1 -name "*.json" -mtime +7 -exec mv {} "$SNAP_TRASH/" \; 2>/dev/null || true
-    # Second pass: drop anything >30 days old from trash to keep disk bloat bounded.
-    find "$SNAP_TRASH" -maxdepth 1 -name "*.json" -mtime +30 -delete 2>/dev/null || true
-  fi
-
-  # Pick the most recent state file whose recorded cwd matches THIS session's
-  # cwd — anything else would be cross-project pollution (e.g. another project's
-  # hot files leaking into a .claude session).
-  PREV_SID=$(node "$CLAUDE_DIR/hooks/atlas-action-graph.js" latest-for-cwd --cwd="$(pwd)" --hours=48 2>/dev/null)
-  if [ -n "$PREV_SID" ]; then
-    CARRYOVER=$(node "$CLAUDE_DIR/hooks/atlas-action-graph.js" carryover "$PREV_SID" --n=5 2>/dev/null)
-    if [ -n "$CARRYOVER" ] && [ "$CARRYOVER" != "No carryover (action graph empty)." ]; then
-      echo "$CARRYOVER"
-    fi
-  fi
+# is < 48h old AND its recorded cwd matches THIS cwd (anything else would be
+# cross-project pollution). One process since v10.14 (`carryover-for-cwd` =
+# the former latest-for-cwd + carryover pair). Pruning of session files (>7d)
+# and snapshots (>7d → C:/tmp/trash) moved to the daily cleanup rule
+# `tmp-artifacts-prune` (§7a).
+if [ -n "${FD_AG:-}" ]; then   # launched in §4/5 when the dir exists (v10.15.3)
+  collect FD_AG CARRYOVER
+  [ -n "$CARRYOVER" ] && [ -z "${HOT_EMITTED:-}" ] && echo "$CARRYOVER"
 fi
 
 # ─── 7l. Vault orientation (replaces Living Memory drift+core injection) ──
 # Brain consolidation Phase 1.5.3 (2026-05-14). Reads vault personal/_index.md
 # and profile.md (head only) and emits a compact orientation block (≤2KB).
 # Replaces the old Living Memory SQLite-backed core memory injection now that
-# the brain lives in <your-vault-path>/wiki/personal/. Fail-soft: missing files
+# the brain lives in ~/Documents/Wiki/wiki/personal/. Fail-soft: missing files
 # = silent skip (don't break SessionStart).
 #
 # Original §7l (LIVING MEMORY drift+core injection via memory-indexer.js +
@@ -327,32 +269,40 @@ PERSONAL_INDEX="$VAULT_DIR/personal/_index.md"
 USER_PROFILE="$VAULT_DIR/personal/profile.md"
 
 if [ -f "$PERSONAL_INDEX" ] || [ -f "$USER_PROFILE" ]; then
-  ORIENTATION_TMP=$(mktemp -t vault-orient-XXXXXX 2>/dev/null || echo "/tmp/vault-orient-$$")
-  {
-    echo "VAULT ORIENTATION (<your-vault-path>/wiki/personal/):"
+  ORIENTATION=$( {
+    echo "VAULT ORIENTATION (~/Documents/Wiki/wiki/personal/):"
     if [ -f "$PERSONAL_INDEX" ]; then
-      # Show file table (skip frontmatter, take next 40 lines of content)
-      awk '/^---$/{c++; next} c>=2 {print}' "$PERSONAL_INDEX" 2>/dev/null | head -40
+      # v10.31 (audit F22): the table used to dump 15 rows, 6 of them LOW-confidence
+      # `preferences/inferred/*` plus dream reports and scorecards — 3.9 KB a start.
+      # Now: header + separator + the first 5 rows that are none of _dream/,
+      # scorecard/ or preferences/inferred/; non-table lines pass through, builtins only.
+      _rows=0
+      while IFS= read -r _l || [ -n "$_l" ]; do
+        if [[ $_l == '|'* ]]; then
+          [[ $_l =~ ^\|[[:space:]]*-+ ]] || [[ $_l =~ ^\|[[:space:]]*File[[:space:]]*\| ]] && { printf '%s\n' "$_l"; continue; }
+          [[ $_l == *'[[_dream/'* || $_l == *'[[scorecard/'* || $_l == *'[[preferences/inferred/'* ]] && continue
+          [ "$_rows" -ge 5 ] && continue
+          _rows=$((_rows + 1))
+        fi
+        printf '%s\n' "$_l"
+      done < <(emit_body "$PERSONAL_INDEX" 60)
     fi
     if [ -f "$USER_PROFILE" ]; then
       echo ""
       echo "USER PROFILE (head):"
-      awk '/^---$/{c++; next} c>=2 {print}' "$USER_PROFILE" 2>/dev/null | head -20
+      emit_body "$USER_PROFILE" 20
     fi
     echo ""
     echo "  Read wiki/personal/system-overview.md for the full map."
-  } > "$ORIENTATION_TMP" 2>/dev/null
+  } 2>/dev/null )
 
-  # Cap at 2000 chars (~500 tokens)
-  if [ -f "$ORIENTATION_TMP" ]; then
-    CHARS=$(wc -c < "$ORIENTATION_TMP" 2>/dev/null || echo 0)
-    if [ "$CHARS" -gt 2000 ]; then
-      head -c 2000 "$ORIENTATION_TMP" > "${ORIENTATION_TMP}.cap" && mv "${ORIENTATION_TMP}.cap" "$ORIENTATION_TMP"
-      echo "" >> "$ORIENTATION_TMP"
-      echo "  <!-- truncated -->" >> "$ORIENTATION_TMP"
-    fi
-    cat "$ORIENTATION_TMP"
-    rm -f "$ORIENTATION_TMP" 2>/dev/null
+  # Cap at 2000 chars (~500 tokens). Bash substring instead of the former
+  # mktemp/wc/head/mv/cat/rm chain — six spawns per session start (v10.14).
+  if [ "${#ORIENTATION}" -gt 2000 ]; then
+    printf '%s\n' "${ORIENTATION:0:2000}"
+    echo "  <!-- truncated -->"
+  else
+    printf '%s\n' "$ORIENTATION"
   fi
 fi
 
@@ -361,11 +311,16 @@ fi
 # orders) + the ONE suggestions-inbox pointer. BOTH emit nothing until the
 # sous-chef has earned content ⇒ zero session-start footprint by default
 # (measured vs the F1a context baseline). Fail-soft; never blocks startup.
-if [ -f "$CLAUDE_DIR/scripts/instincts.js" ]; then
+# Spawn-gated since v10.14: instincts.js renders only table rows with confidence
+# >= 0.70 and suggestions.js points only at `- [YYYY-MM-DD] **…**` entries, so a
+# ~30 ms grep decides whether the ~120 ms node spawn could say anything at all.
+INSTINCTS_MD="${INSTINCTS_FILE:-$HOME_DIR/Documents/Wiki/wiki/engineering/instincts.md}"
+if [ -f "$CLAUDE_DIR/scripts/instincts.js" ] && grep -qE '^\| *(0\.[7-9]|1\.0)' "$INSTINCTS_MD" 2>/dev/null; then
   SC_INSTINCTS=$(node "$CLAUDE_DIR/scripts/instincts.js" render 2>/dev/null)
   [ -n "$SC_INSTINCTS" ] && { echo ""; echo "$SC_INSTINCTS"; }
 fi
-if [ -f "$CLAUDE_DIR/scripts/suggestions.js" ]; then
+SUGGESTIONS_MD="${SUGGESTIONS_FILE:-$HOME_DIR/Documents/Wiki/wiki/personal/suggestions.md}"
+if [ -f "$CLAUDE_DIR/scripts/suggestions.js" ] && grep -qE '^- \[[0-9]{4}-[0-9]{2}-[0-9]{2}\] \*\*' "$SUGGESTIONS_MD" 2>/dev/null; then
   SC_POINTER=$(node "$CLAUDE_DIR/scripts/suggestions.js" pointer 2>/dev/null)
   [ -n "$SC_POINTER" ] && echo "$SC_POINTER"
 fi
@@ -390,32 +345,15 @@ if [ -f "$ACTIVE_SYS_MARKER" ]; then
 fi
 
 # ─── 7j/§7k migrated to cleanup-runner.js (see §7a) ─────────────────
-# Transcript rotation and plugin skill-pack nag are now declarative rules
-# (transcripts-rotation + plugin-skill-pack-nag) in hooks/cleanup-config.json.
+# The plugin skill-pack nag is now a declarative rule (plugin-skill-pack-nag) in
+# hooks/cleanup-config.json. No rule touches session transcripts in this copy.
 
-# ─── 8. Stale temp file cleanup ─────────────────────────────────────
-# Use Node's tmpdir (matches where hooks actually write — may differ from /tmp on Windows)
-NODE_TMPDIR=$(node -e "process.stdout.write(require('os').tmpdir())" 2>/dev/null || echo "/tmp")
-find "$NODE_TMPDIR" -maxdepth 1 -name "claude-ctx-*.json" -mmin +1440 -delete 2>/dev/null || true
-find "$NODE_TMPDIR" -maxdepth 1 -name "claude-fail-streak-*.json" -mmin +1440 -delete 2>/dev/null || true
-find "$NODE_TMPDIR" -maxdepth 1 -name "claude-handoff-*.trigger" -mmin +1440 -delete 2>/dev/null || true
-
-# Python-written allow-git flag files (allow_git_hook.py uses tempfile.gettempdir() + "/claude")
-# On Windows this resolves to C:/tmp/claude; on POSIX to /tmp/claude. Both covered.
-PY_TMPDIR=$(python3 -c "import tempfile,os;print(os.path.join(tempfile.gettempdir(),'claude'))" 2>/dev/null \
-          || python -c "import tempfile,os;print(os.path.join(tempfile.gettempdir(),'claude'))" 2>/dev/null \
-          || echo "/tmp/claude")
-for d in "$PY_TMPDIR" "/tmp/claude" "/c/tmp/claude"; do
-  [ -d "$d" ] || continue
-  find "$d" -maxdepth 1 -name "allow-git-*" -mmin +1440 -delete 2>/dev/null || true
-done
-
-# Scratchpad cleanup (files older than 14 days)
-SCRATCHPAD="/c/tmp/claude-scratchpad"
-if [ -d "$SCRATCHPAD" ]; then
-  find "$SCRATCHPAD" -maxdepth 1 -type f -mtime +14 -delete 2>/dev/null || true
-  find "$SCRATCHPAD" -mindepth 1 -maxdepth 1 -type d -mtime +14 -exec rm -rf {} \; 2>/dev/null || true
-fi
+# ─── 8. Stale temp file cleanup → cleanup engine ─────────────────────
+# Hook bridge files in the OS temp dir, allow-git session flags, and the
+# scratchpad are pruned by the `tmp-artifacts-prune` (daily) and
+# `scratchpad-prune` rules in cleanup-config.json since v10.14. This block
+# used to cost eight `find` spawns plus a node and a python spawn — the last
+# two only to learn the two temp-dir paths — on every session start.
 
 # ─── 8·pre. Refresh scheduled-tasks cache from on-disk state (self-healing) ───
 # Rewrites cache/scheduled-tasks-latest.json from the live scheduler state on disk
@@ -432,7 +370,8 @@ node "$CLAUDE_DIR/hooks/drift-proposer.js" 2>/dev/null || true
 # ─── 9. Critical file backup (weekly) ───────────────────────────────
 BACKUP_DIR="$CLAUDE_DIR/backups"
 BACKUP_STATE="$CLAUDE_DIR/cache/backup-last-run"
-LAST_BACKUP=$(cat "$BACKUP_STATE" 2>/dev/null || echo "0")
+LAST_BACKUP=0; [ -f "$BACKUP_STATE" ] && LAST_BACKUP=$(<"$BACKUP_STATE")   # builtin read (v10.15.3)
+LAST_BACKUP=${LAST_BACKUP:-0}
 if [ $(( NOW - LAST_BACKUP )) -ge 604800 ]; then
   mkdir -p "$BACKUP_DIR" 2>/dev/null
   STAMP=$(date +%Y%m%d)
@@ -443,9 +382,24 @@ if [ $(( NOW - LAST_BACKUP )) -ge 604800 ]; then
   # No additional weekly tar needed here.
   find "$BACKUP_DIR" -name "CLAUDE-*.md" -mtime +30 -delete 2>/dev/null || true
   find "$BACKUP_DIR" -name "ACTIVE-DIRECTORY-*.md" -mtime +30 -delete 2>/dev/null || true
-  find "$BACKUP_DIR" -name "memory-*.tar.gz" -mtime +30 -delete 2>/dev/null || true  # legacy cleanup; old tars expire 30d post-v8.0.0
   find "$BACKUP_DIR" -name ".claude.json.corrupted.*" -mtime +14 -delete 2>/dev/null || true  # post-mortem corruption copies expire 14d (added 2026-06-24 / system audit)
   # Keep only the 2 most recent .claude.json backups
   ls -t "$BACKUP_DIR"/.claude.json.backup.* 2>/dev/null | tail -n +3 | while IFS= read -r f; do [ -f "$f" ] && rm -f "$f" 2>/dev/null; done || true
   echo "$NOW" > "$BACKUP_STATE"
+fi
+
+# ─── 10. Local-LLM warm-up (v10.16, detached) ─────────────────────────
+# Pre-loads the `warm` list from config/local-llm.default.json (the worker —
+# on a 4 GB card a second model evicts the first) plus the recall embedding
+# model, at the pipeline's shared num_ctx with keep_alive, so the session's
+# first delegation is warm instead of a 7–10 s cold load. Fully detached —
+# every fd redirected, node relaunches itself via --detach — so it adds only
+# the launcher's start-up to this script's wall time and never holds the
+# hook's stdout open. The script guards
+# itself: Ollama down, breaker open, already resident at the shared ctx, or a
+# warm-up in the last 10 min → it exits without loading anything.
+if [ -f "$CLAUDE_DIR/scripts/local-llm-warm.js" ]; then
+  # --detach: node relaunches itself hidden (windowsHide) and exits; a bash `&`
+  # here opened a visible console window per session start on Windows.
+  node "$CLAUDE_DIR/scripts/local-llm-warm.js" --embed --detach >/dev/null 2>&1 </dev/null
 fi

@@ -5,10 +5,11 @@ require('./lib'); // F5: auto-instrument per-hook health on exit (lib.js IIFE)
  *
  * Runs as a §8a step in hooks/session-start.sh. Reads existing telemetry,
  * detects at most ONE drift condition per session, prints a single advisory
- * line to stdout, and persists the proposal so `/apply-drift-fix` can act.
+ * line to stdout, and persists the proposal so `/review-proposals` can act.
  *
  * Channels (evaluated in priority order — first hit wins):
  *   1. scheduled_task_drift — lastRunAt older than cron window + N hours.
+ *  1b. scheduled_no_outcome — task fired but wrote no scheduled-outcomes row.
  *   2. cleanup_rule_errors  — rule errored on its last N consecutive runs.
  *   3. tool_failure_streak  — tool has had failures in each of the last N weeks.
  *   4. skill_unused         — active skill with 0 invocations in last N days
@@ -34,17 +35,7 @@ const NOW = Date.now();
 const DAY_MS = 86_400_000;
 const HOUR_MS = 3_600_000;
 
-function readJson(p) {
-  try { return JSON.parse(fs.readFileSync(p, 'utf8')); } catch { return null; }
-}
-function readJsonl(p, { limit = 0 } = {}) {
-  try {
-    const text = fs.readFileSync(p, 'utf8');
-    const lines = text.split('\n').filter(l => l.trim());
-    const slice = limit > 0 ? lines.slice(-limit) : lines;
-    return slice.map(l => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean);
-  } catch { return null; }
-}
+const { readJson, readJsonl } = require('./lib/jsonl'); // v10.31 F25: shared reader (null when unreadable)
 function parseTs(t) {
   if (typeof t === 'number') return t;
   if (typeof t === 'string') { const v = Date.parse(t); return Number.isNaN(v) ? null : v; }
@@ -79,15 +70,20 @@ function detectScheduledTaskDrift(cfg) {
     else { try { age = NOW - fs.statSync(cachePath).mtimeMs; } catch { age = Infinity; } }
     if (age > maxAgeH * HOUR_MS) return null;
   }
-  const budget = cfg.scheduled_task_drift_hours * HOUR_MS;
+  // Per-task grace overrides: a daily task on a machine that sleeps
+  // is structurally "late" every wake — catch-up-on-wake, not
+  // scheduler failure (flagged 3x in 6 weeks, all false alarms).
+  const graceOverrides = cfg.scheduled_task_drift_hours_overrides || {};
+  const graceFor = (id) => graceOverrides[id] != null ? graceOverrides[id] : cfg.scheduled_task_drift_hours;
   const worst = cache.tasks
     .filter(t => t.enabled !== false)
     .map(t => {
+      const id = t.taskId || t.id;
       const last = parseTs(t.lastRunAt);
       const windowH = parseCronWindowHours(t.cronExpression || t.cron);
       if (!last || !windowH) return null;
       const drift = NOW - last - windowH * HOUR_MS;
-      return drift > budget ? { task: t.taskId || t.id, drift_ms: drift } : null;
+      return drift > graceFor(id) * HOUR_MS ? { task: id, drift_ms: drift, grace_h: graceFor(id) } : null;
     })
     .filter(Boolean)
     .sort((a, b) => b.drift_ms - a.drift_ms)[0];
@@ -96,8 +92,48 @@ function detectScheduledTaskDrift(cfg) {
   return {
     kind: 'scheduled_task_drift',
     target: worst.task,
-    message: `scheduled task \`${worst.task}\` is ${hours}h late (missed its window + ${cfg.scheduled_task_drift_hours}h grace).`,
+    message: `scheduled task \`${worst.task}\` is ${hours}h late (missed its window + ${worst.grace_h}h grace).`,
     apply_command: `mcp__scheduled-tasks__update_scheduled_task taskId=${worst.task} (re-trigger manually)`,
+  };
+}
+
+// ─── channel 1b: scheduled run left no outcome (audit 2026-11-06 F7) ──────
+// The scheduler stamps lastRunAt when it FIRES a task, so a run that hangs still
+// looks on time to channel 1: for example one
+// that waits on a permission prompt nobody can answer.
+// Every task prompt ends with scripts/task-outcome.js, which appends a row to
+// logs/scheduled-outcomes.jsonl; a run fired more than the grace ago with no row
+// since then never finished. Runs older than the log's first row predate
+// task-outcome.js and are skipped. Grace: `scheduled_outcome_grace_hours` in
+// drift-thresholds.json, 2 h when absent; silence via `silenced_kinds`.
+function detectScheduledNoOutcome(cfg) {
+  const graceH = cfg.scheduled_outcome_grace_hours ?? 2;
+  const cache = readJson(path.join(CACHE, 'scheduled-tasks-latest.json'));
+  if (!cache || !Array.isArray(cache.tasks)) return null;
+  const rows = readJsonl(path.join(LOGS, 'scheduled-outcomes.jsonl'));
+  if (!rows || !rows.length) return null;
+  let logStart = Infinity;
+  const lastOutcome = new Map(); // task id -> newest outcome ts (ms)
+  for (const r of rows) {
+    const t = parseTs(r && r.ts);
+    if (t == null || !r.task) continue;
+    logStart = Math.min(logStart, t);
+    if (!(lastOutcome.get(r.task) >= t)) lastOutcome.set(r.task, t);
+  }
+  const missing = cache.tasks
+    .map(t => ({ id: t.taskId || t.id, ran: parseTs(t.lastRunAt) }))
+    .filter(t => t.id && t.ran != null && t.ran >= logStart && NOW - t.ran > graceH * HOUR_MS && !(lastOutcome.get(t.id) >= t.ran))
+    .sort((a, b) => b.ran - a.ran);
+  if (!missing.length) return null;
+  const top = missing[0];
+  const ranAt = new Date(top.ran).toISOString().slice(0, 16).replace('T', ' ');
+  return {
+    kind: 'scheduled_no_outcome',
+    target: top.id,
+    message: `scheduled task \`${top.id}\` fired ${ranAt} UTC but wrote no outcome row (logs/scheduled-outcomes.jsonl): the run hung or died before its Outcome step` +
+      (missing.length > 1 ? ` (${missing.length} tasks: ${missing.map(m => m.id).join(', ')})` : '') + '.',
+    apply_command: `mcp__scheduled-tasks__list_task_runs taskId=${top.id}, then mcp__ccd_session_mgmt__list_events on that run's session_id to find the call it stopped on`,
+    extra: { missing_count: missing.length },
   };
 }
 
@@ -343,8 +379,8 @@ function detectSkillUnused(cfg) {
 }
 
 // ─── channel 5: MCP server unused (v8.5, 2026-06-09) ──────────────────────
-// MCP usage became measurable today (post-tool-monitor matcher now includes
-// mcp__.*). tool-call-counts.json is a cumulative counter, so a _meta.since
+// MCP usage is measurable only for the servers post-tool-monitor's MONITORED regex
+// names (not mcp__.* since v10.31). tool-call-counts.json is a cumulative counter, so a _meta.since
 // clock gates this channel: silent BY DESIGN until the data is ≥N days mature.
 // Conservative matching: a server only counts as unused when NO counted tool
 // key contains its (separator-normalized) name — false negatives are fine,
@@ -472,6 +508,36 @@ function detectPermissionFriction(cfg) {
   };
 }
 
+// ─── channel 7: local pipeline idle (v10.16 item 12) ──────────────────────
+// The delegation engine, crun and the digest worker exist to keep chatty
+// output off Claude; when large outputs keep flowing through Claude while
+// delegations sit near zero, the pipeline is idle — usually Ollama down, the
+// breaker open, the warm-up not firing, or crun not on PATH. Evidence is the
+// candidates ledger post-tool-monitor writes (Reads ≥ min_bytes, chatty Bash
+// not via crun) against delegations.jsonl. Silent until enough candidates
+// exist to mean something.
+function detectDelegationIdle(cfg) {
+  const minCands = cfg.delegation_idle_min_candidates;
+  const minDeleg = cfg.delegation_idle_min_delegations;
+  if (!minCands || minDeleg == null) return null;
+  const since = NOW - 7 * DAY_MS;
+  const cands = (readJsonl(path.join(LOGS, 'local-llm-candidates.jsonl')) || []).filter(r => { const t = parseTs(r.ts); return t != null && t >= since; });
+  if (cands.length < minCands) return null;
+  const deleg = (readJsonl(path.join(LOGS, 'delegations.jsonl')) || []).filter(r => { const t = parseTs(r.ts); return t != null && t >= since && r.status === 'ok'; });
+  if (deleg.length >= minDeleg) return null;
+  const bytes = cands.reduce((s, r) => s + (r.bytes || 0), 0);
+  const reads = cands.filter(r => r.kind === 'read').length;
+  const bash = cands.filter(r => r.kind === 'bash').length;
+  return {
+    kind: 'delegation_idle',
+    target: 'local-llm-pipeline',
+    message: `local-LLM pipeline idle: ${cands.length} large outputs (~${Math.round(bytes / 4).toLocaleString('en-US')} tokens; ${reads} reads, ${bash} chatty Bash) went through Claude in 7d while only ${deleg.length} delegation(s) ran. ` +
+      `Check logs/local-llm-warm.jsonl (warm-up firing?), cache/ollama-breaker.json (breaker open?), and that \`crun\` resolves on PATH.`,
+    apply_command: 'node ~/.claude/scripts/local-llm-warm.js --verbose --force && node ~/.claude/scripts/observability.js --section=delegation',
+    extra: { candidates_7d: cands.length, delegations_7d: deleg.length, candidate_bytes_7d: bytes },
+  };
+}
+
 // ─── cooldown & session budget ────────────────────────────────────────────
 
 function shouldSkipKind(kind, cfg, last) {
@@ -482,6 +548,17 @@ function shouldSkipKind(kind, cfg, last) {
   if (!recent.length) return false;
   const newest = recent.sort((a, b) => b.ts - a.ts)[0];
   return (NOW - newest.ts) < cooldownMs;
+}
+
+// Per-item cap (after Pulse's ShouldInvestigate, MIT, 2026-10-19): the per-kind cooldown let
+// one target come back every day (permission_friction: 16+ proposals before the whole kind was
+// silenced). After `max_attempts_per_item` proposals of the same kind + target inside
+// `attempt_window_days`, that target is snoozed; the rest of the kind still surfaces.
+function itemSnoozed(p, cfg, last) {
+  const max = cfg.max_attempts_per_item;
+  if (!max || !p.target || !last || !last.history) return false;
+  const windowMs = (cfg.attempt_window_days || 14) * 24 * HOUR_MS;
+  return last.history.filter(h => h.kind === p.kind && h.target === p.target && NOW - h.ts < windowMs).length >= max;
 }
 
 function sessionAlreadyProposed(last, cfg) {
@@ -506,22 +583,24 @@ function main() {
 
   const detectors = [
     detectScheduledTaskDrift,
+    detectScheduledNoOutcome,
     detectCleanupRuleErrors,
     detectToolFailureStreak,
     detectMcpServerUnused,
     detectPermissionFriction,
     detectSkillUnused,
+    detectDelegationIdle,
   ];
   let proposal = null;
   for (const fn of detectors) {
     let p; try { p = fn(cfg); } catch { p = null; }
     if (!p) continue;
-    if (shouldSkipKind(p.kind, cfg, last)) continue;
+    if (shouldSkipKind(p.kind, cfg, last) || itemSnoozed(p, cfg, last)) continue;
     proposal = p;
     break;
   }
   if (!proposal) {
-    // No active drift this run. Clear any stale `current` so /apply-drift-fix
+    // No active drift this run. Clear any stale `current` so /review-proposals
     // doesn't offer a phantom action for a proposal that has since resolved
     // (e.g. a scheduled task that's now on-time after a cache refresh).
     // Preserve history; only rewrite when there's actually something to clear.
@@ -552,7 +631,7 @@ function main() {
   } catch { /* fail-open */ }
 
   // User-visible line — one only, prefixed so it's greppable.
-  process.stdout.write(`DRIFT: ${proposal.message} Run \`/apply-drift-fix\` to act.\n`);
+  process.stdout.write(`DRIFT: ${proposal.message} Run \`/review-proposals\` to act.\n`);
 }
 
 main();

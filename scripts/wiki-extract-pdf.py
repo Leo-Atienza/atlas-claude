@@ -10,7 +10,12 @@ Stage 12 of the wiki upgrade arc — see [[Eric Ma — Mastering PKM with Obsidi
 and AI]] for the canonical recipe (Word/PDF/PPTX/XLSX → plain text).
 
 Usage:
-  uv run wiki-extract-pdf.py <path-to-pdf>     # markdown to stdout
+  uv run wiki-extract-pdf.py <path-to-pdf>                # markdown to stdout
+  uv run wiki-extract-pdf.py <path-to-pdf> --figures [N]  # + describe up to N images (default 20)
+
+v10.22: with --figures, each embedded image of at least 100x100 pt is cropped from its page
+and gets a `> **Figure (described):**` line from the local vision model (wiki_figures.py,
+about 10 s each), using the page's text as context.
 
 LIMITATIONS:
 - Scanned PDFs without a text layer return empty (no OCR — out of scope; would
@@ -23,6 +28,7 @@ LIMITATIONS:
 First run cost: ~30-60 sec (uv resolves pdfplumber wheel; pdfminer.six is pure
 Python). Cached after.
 """
+import io
 import sys
 from pathlib import Path
 
@@ -44,11 +50,37 @@ except ImportError:
     )
     sys.exit(1)
 
+from wiki_figures import describe, figures_flag  # sibling module, stdlib only (v10.22)
+
+
+def page_figures(page, text, figures):
+    """Description lines for this page's images, spending figures["left"]."""
+    lines = []
+    for img in page.images:
+        if figures["left"] <= 0:
+            break
+        x0, top = max(img["x0"], 0), max(img["top"], 0)
+        x1, bottom = min(img["x1"], page.width), min(img["bottom"], page.height)
+        if (x1 - x0) < 100 or (bottom - top) < 100:  # icons, rules, bullets
+            continue
+        figures["left"] -= 1
+        try:
+            buf = io.BytesIO()
+            page.crop((x0, top, x1, bottom)).to_image(resolution=150).original.save(buf, format="PNG")
+            desc = describe(buf.getvalue(), text, where="page")
+            if desc:
+                lines.append(f"> **Figure (described):** {desc}")
+        except Exception as e:  # Ollama down or an unreadable image: say so once, stop
+            lines.append(f"> **Figure:** not described ({type(e).__name__}: local vision model unavailable)")
+            figures["left"] = 0
+    return lines
+
 
 def main():
     if len(sys.argv) < 2:
-        sys.stderr.write("usage: uv run wiki-extract-pdf.py <path-to-pdf>\n")
+        sys.stderr.write("usage: uv run wiki-extract-pdf.py <path-to-pdf> [--figures [N]]\n")
         sys.exit(2)
+    figures = {"left": figures_flag(sys.argv)}
 
     path = Path(sys.argv[1])
     if not path.exists():
@@ -69,6 +101,9 @@ def main():
                 out.append("")
                 out.append(text if text else "_(no text extracted — possibly scanned/image-only)_")
                 out.append("")
+                if figures["left"] > 0:
+                    for line in page_figures(page, text, figures):
+                        out.extend([line, ""])
             if empty_pages:
                 out.insert(
                     3,

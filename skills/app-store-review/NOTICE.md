@@ -15,7 +15,7 @@
 | `rules/1-safety.md` | `rules/1-safety.md` | No (verbatim) |
 | `rules/2-performance.md` | `rules/2-performance.md` | No (verbatim) |
 | `rules/3-business.md` | `rules/3-business.md` | No (verbatim) |
-| `rules/4-design.md` | `rules/4-design.md` | No (verbatim) |
+| `rules/4-design.md` | `rules/4-design.md` | **Yes (v10.22, 2026-10-21) — one marked "ATLAS addition" block under § 4.9 Apple Pay (system-button rules from Apple's HIG + three rg detectors); upstream text otherwise verbatim** |
 | `rules/5-legal.md` | `rules/5-legal.md` | No (verbatim) |
 | `LICENSE` | `LICENSE` (repo root) | No |
 

@@ -1,0 +1,35 @@
+# Checks for a Node / TypeScript repo (Next.js, Vite, Expo JS tests): install without running
+# package scripts, then lint, type-check, test and build. Hardening after Chuloo/mural
+# .github/workflows/checks.yml @ 607c3bbc28f2 (MIT); see ../NOTICE.md. Pins re-checked
+# 2026-10-21 with `gh api`: actions/checkout v7.0.1 = 3d3c42e5…, actions/setup-node v7.1.0 =
+# 949feb24…. Copy to .github/workflows/checks.yml and delete the steps the repo has no script for.
+name: Checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  node:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24'
+          package-manager-cache: false
+      - run: npm ci --ignore-scripts
+      - run: npm run lint
+      - run: npx tsc --noEmit
+      - run: npm test
+      - run: npm run build

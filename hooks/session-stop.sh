@@ -1,5 +1,12 @@
 #!/bin/bash
-# Consolidated Stop hook
+# Consolidated Stop hook — fires at the end of EVERY assistant turn, so every
+# spawn here is paid per turn.
+#   spawn diet v10.14 (2026-09-02): 8 node spawns → 2.
+#   spawn diet v10.16 (2026-09-05): 2 node spawns → 1 (extractor folded into the
+#   action-graph `stop` call), mkdir ×2 / date / sed / cat / wc / head / grep /
+#   awk / git rev-parse → builtins. Handoff and session-hot files proved
+#   byte-identical to the v10.15 script on the same state; wall 0.77–0.83 s →
+#   see SYSTEM_CHANGELOG [10.16.0] for the after number.
 # Sections: session handoff (file + stdout), todo capture, auto-continuation
 
 # Per-CWD handoff file so two projects can't clobber each other's handoffs.
@@ -7,17 +14,31 @@
 #   /c/Users/<user>/.claude            -> c_Users_<user>_.claude
 #   /c/Users/<user>/Documents/Foo      -> c_Users_<user>_Documents_Foo
 # Canonical JS implementation: hooks/lib/slug.js cwdSlug() — this bash copy is
-# DELIBERATE (no node spawn on the hot Stop path). scripts/smoke-test.sh
-# asserts bash/JS parity; change BOTH or the smoke test fails.
+# DELIBERATE (no node spawn on the hot Stop path). Pure builtins since v10.16
+# (was a sed spawn); the SAME function text lives in session-start.sh.
+# scripts/smoke-test.sh sources this function and asserts bash/JS parity;
+# change BOTH scripts or the smoke test fails.
 cwd_slug() {
-  printf '%s' "$1" | sed -e 's|[/\\:]|_|g' -e 's|__*|_|g' -e 's|^_||' -e 's|_$||'
+  local _s=$1
+  _s=${_s//[\/\\:]/_}
+  while [[ $_s == *__* ]]; do _s=${_s//__/_}; done
+  _s=${_s#_}; _s=${_s%_}
+  printf '%s' "$_s"
 }
+# emit_file <path>: print a file verbatim with builtins — `cat` is a ~30 ms
+# spawn on MSYS (same helper as session-start.sh).
+emit_file() { local _c=''; IFS= read -r -d '' _c < "$1" || true; printf '%s' "$_c"; }
+# strip_nl <var>: drop trailing newlines exactly as $(...) would.
+strip_nl() { local -n _v="$1"; while [[ $_v == *$'\n' ]]; do _v=${_v%$'\n'}; done; }
+
 HANDOFFS_DIR="$HOME/.claude/handoffs"
-mkdir -p "$HANDOFFS_DIR" 2>/dev/null || true
-CWD_SLUG=$(cwd_slug "$(pwd)")
+[ -d "$HANDOFFS_DIR" ] || mkdir -p "$HANDOFFS_DIR" 2>/dev/null || true
+CWD_SLUG=$(cwd_slug "$PWD")
 HANDOFF_FILE="$HANDOFFS_DIR/${CWD_SLUG}.md"
-TODAY=$(date +%Y-%m-%d)
-NOW=$(date +%H:%M:%S)
+# One timestamp for both stamps — printf builtin, no `date` spawn (v10.16).
+printf -v TS '%(%Y-%m-%d %H:%M:%S)T' -1
+TODAY="${TS%% *}"
+NOW="${TS##* }"
 
 # ─── Read session_id from stdin JSON ─────────────────────────────────
 # Robust parsing: capture stdin once, extract session_id with fallback chain.
@@ -27,221 +48,188 @@ NOW=$(date +%H:%M:%S)
 SESSION_ID=""
 STDIN_DATA=""
 if ! [ -t 0 ]; then
-  STDIN_DATA=$(cat)
+  # builtin read (until EOF; the payload carries no NUL) — no `cat` spawn (v10.14)
+  IFS= read -r -d '' STDIN_DATA || true
   if [ -n "$STDIN_DATA" ]; then
-    # Primary: node JSON parse (handles all valid JSON)
-    SESSION_ID=$(printf '%s' "$STDIN_DATA" | node -e "
+    # Primary (v10.14): bash parameter expansion — session_id is a plain UUID,
+    # so slicing the value between the quotes is exact and spawns nothing on
+    # this per-turn path. Validated to a safe charset; anything odd falls back.
+    case "$STDIN_DATA" in
+      *'"session_id"'*)
+        SESSION_ID="${STDIN_DATA#*\"session_id\"}"
+        SESSION_ID="${SESSION_ID#*\"}"
+        SESSION_ID="${SESSION_ID%%\"*}"
+        case "$SESSION_ID" in *[!A-Za-z0-9_-]*|"") SESSION_ID="";; esac
+        ;;
+    esac
+    # Fallback: node JSON parse (handles any valid JSON)
+    [ -n "$SESSION_ID" ] || SESSION_ID=$(printf '%s' "$STDIN_DATA" | node -e "
       const chunks = []; process.stdin.on('data', c => chunks.push(c));
       process.stdin.on('end', () => {
         try { process.stdout.write(JSON.parse(Buffer.concat(chunks).toString()).session_id || ''); }
         catch(e) { /* silent — fallback below */ }
       });
     " 2>/dev/null) || true
-    # Fallback: grep extraction if node failed or returned empty
-    if [ -z "$SESSION_ID" ]; then
-      SESSION_ID=$(printf '%s' "$STDIN_DATA" | grep -oE '"session_id"\s*:\s*"[^"]*"' | head -1 | grep -oE '"[^"]*"$' | tr -d '"') || true
-    fi
   fi
 fi
 
-# ─── 0. Action-graph rollup (before handoff so failure can't block it) ──
-# Appends one line to logs/action-graph-stats.jsonl per session. Fail-open.
-if [ -n "$SESSION_ID" ]; then
-  node "$HOME/.claude/hooks/atlas-action-graph.js" rollup "$SESSION_ID" >/dev/null 2>&1 || true
+# In a git work tree? Walk up for a .git entry (dir, or the file a worktree
+# carries) with builtins — `git rev-parse` cost ~57 ms per turn (v10.16).
+IN_GIT=0
+_d=$PWD
+while :; do
+  if [ -e "$_d/.git" ]; then IN_GIT=1; break; fi
+  _p=${_d%/*}
+  [ -n "$_p" ] && [ "$_p" != "$_d" ] || break
+  _d=$_p
+done
 
-  # ── 0b. Land top working files in the KG (v8.5: retrieved_in) ──────
-  # Top-3 read-targets from this session's hot set become deduped
-  # `<file> retrieved_in <project>` triples (atlas-kg add-unique semantics),
-  # so /recall and `atlas-kg query` answer "what files does project X live in".
-  # One node spawn, both modules in-process. Fail-open.
-  node -e '
-    try {
-      const os = require("os"), path = require("path");
-      const ag = require(path.join(os.homedir(), ".claude", "hooks", "atlas-action-graph.js"));
-      const kg = require(path.join(os.homedir(), ".claude", "hooks", "atlas-kg.js"));
-      const sid = process.argv[1];
-      if (!sid) process.exit(0);
-      const hot = ag.hotSet(sid, 2000);
-      const files = ((hot && hot.items) || [])
-        .filter((i) => String(i.key || "").startsWith("read:"))
-        .slice(0, 3);
-      const proj = path.basename(process.cwd());
-      const today = new Date().toISOString().slice(0, 10);
-      for (const it of files) {
-        const base = path.basename(String(it.target || it.key).replace(/^read:/, ""));
-        if (base) kg.addTripleUnique(base, "retrieved_in", proj, { valid_from: today, source: "action-graph hot set" });
-      }
-    } catch (_) { /* fail-open */ }
-  ' "$SESSION_ID" >/dev/null 2>&1 || true
+# ─── 1. Session handoff body (built in memory, written once) ─────────
+# Same lines, same order, same blank lines as the v10.15 `{ echo … } > file`
+# block — the body is also what the KG extractor reads (§1b), so it is built
+# BEFORE the single node call below.
+BODY="date: $TODAY"$'\n'"time: $NOW"$'\n'"cwd: $PWD"$'\n'$'\n'
+WORKFLOW_STATE="none"
+if [ -f "$PWD/.flow/state.yaml" ]; then
+  WORKFLOW_STATE="active"
+  BODY+="workflow_state: active"$'\n'
+  _n=0
+  while IFS= read -r _l || [ -n "$_l" ]; do   # head -5, builtins
+    BODY+="$_l"$'\n'; _n=$((_n + 1)); [ "$_n" -ge 5 ] && break
+  done < "$PWD/.flow/state.yaml"
+else
+  BODY+="workflow_state: none"$'\n'
 fi
-
-# ─── 1. Session handoff (write file + echo to terminal) ─────────────
-{
-  echo "date: $TODAY"
-  echo "time: $NOW"
-  echo "cwd: $(pwd)"
-  echo ""
-
-  if [ -f "$(pwd)/.flow/state.yaml" ]; then
-    echo "workflow_state: active"
-    head -5 "$(pwd)/.flow/state.yaml" 2>/dev/null
+BODY+=$'\n'
+RECENT=""; BRANCH=""; CHANGES=0
+if [ "$IN_GIT" = 1 ]; then
+  # v10.31 (audit F19): git log / branch / status are three spawns on EVERY turn.
+  # Reuse the previous Stop's answers while .git/index and .git/HEAD are not newer
+  # than that Stop's stamp (cache/git-stop-<cwd_slug>.stamp: branch, changes, then
+  # the indented commit lines). A commit, checkout, add or reset touches one of
+  # the two, so the next Stop re-runs git. Known ceiling: an edit to a tracked file
+  # that never reaches the index keeps the cached uncommitted_changes count until
+  # the index moves — accepted for a per-turn hot path.
+  GIT_STAMP="$HOME/.claude/cache/git-stop-${CWD_SLUG}.stamp"
+  _gitdir="$_d/.git"
+  if [ -f "$_gitdir" ]; then _g=$(<"$_gitdir"); _gitdir="${_g#gitdir: }"; fi   # worktree: .git is a pointer file
+  if [ -f "$GIT_STAMP" ] && [ -f "$_gitdir/index" ] && [ ! "$_gitdir/index" -nt "$GIT_STAMP" ] && [ ! "$_gitdir/HEAD" -nt "$GIT_STAMP" ]; then
+    { IFS= read -r BRANCH; IFS= read -r CHANGES; while IFS= read -r _l || [ -n "$_l" ]; do RECENT+="$_l"$'\n'; done; } < "$GIT_STAMP"
+    CHANGES=${CHANGES:-0}
   else
-    echo "workflow_state: none"
+    RECENT_RAW=$(git log --oneline -3 2>/dev/null)
+    if [ -n "$RECENT_RAW" ]; then   # `| sed 's/^/  /'` with builtins
+      while IFS= read -r _l; do RECENT+="  $_l"$'\n'; done <<< "$RECENT_RAW"
+    fi
+    BRANCH=$(git branch --show-current 2>/dev/null)
+    STATUS=$(git status --porcelain 2>/dev/null)
+    if [ -n "$STATUS" ]; then _nl=${STATUS//[!$'\n']/}; CHANGES=$(( ${#_nl} + 1 )); fi   # `| wc -l`
+    printf '%s\n%s\n%s' "$BRANCH" "$CHANGES" "$RECENT" > "$GIT_STAMP" 2>/dev/null || true
   fi
-
-  echo ""
-
-  if git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-    echo "recent_commits:"
-    git log --oneline -3 2>/dev/null | sed 's/^/  /'
-    echo ""
-    echo "branch: $(git branch --show-current 2>/dev/null)"
-    CHANGES=$(git status --porcelain 2>/dev/null | wc -l)
-    echo "uncommitted_changes: $CHANGES"
-  fi
-} > "$HANDOFF_FILE" 2>/dev/null
-
-# ─── 2. Capture todo state ───────────────────────────────────────────
-TODOS_DIR="$HOME/.claude/todos"
-if [ -d "$TODOS_DIR" ]; then
-  IN_PROGRESS=$(find "$TODOS_DIR" -name "*.json" -exec grep -l '"in_progress"' {} \; 2>/dev/null | head -5)
-  if [ -n "$IN_PROGRESS" ]; then
-    echo "" >> "$HANDOFF_FILE"
-    echo "pending_todos:" >> "$HANDOFF_FILE"
-    for f in $IN_PROGRESS; do
-      node -e '
-const fs = require("fs");
-try {
-  const todos = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
-  for (const t of todos) {
-    if (t.status === "in_progress") console.log("  - [IN PROGRESS] " + (t.content || ""));
-    else if (t.status === "pending") console.log("  - [PENDING] " + (t.content || ""));
-  }
-} catch(e) {}
-' "$f" 2>/dev/null >> "$HANDOFF_FILE"
-    done
-  fi
+  BODY+="recent_commits:"$'\n'
+  BODY+="$RECENT"$'\n'
+  BODY+="branch: $BRANCH"$'\n'
+  BODY+="uncommitted_changes: $CHANGES"$'\n'
 fi
 
-# ─── 1b. Atlas KG — capture session facts ──────────────────────────
-# NOTE: Git-derivable data (branch, last_commit) is NOT stored in KG.
-# Use `git log` / `git branch` for that — KG is for facts not in git.
-KG_SCRIPT="$HOME/.claude/hooks/atlas-kg.js"
-EXTRACTOR="$HOME/.claude/hooks/atlas-extractor.js"
-if [ -f "$KG_SCRIPT" ] && [ -f "$HANDOFF_FILE" ]; then
-  # Non-git sessions: capture working directory as context (not derivable from git)
-  if ! git rev-parse --is-inside-work-tree >/dev/null 2>&1; then
-    CWD_NAME=$(basename "$(pwd)")
-    if [ -n "$CWD_NAME" ]; then
-      node "$KG_SCRIPT" add "user" "session_in" "$CWD_NAME" --from="$TODAY" 2>/dev/null
-    fi
-  fi
-
-  # Run extractor on handoff content (two-step: extract then format)
-  if [ -f "$EXTRACTOR" ]; then
-    RAW_EXTRACT=$(cat "$HANDOFF_FILE" | node "$EXTRACTOR" extract-stdin 2>/dev/null)
-    if [ -n "$RAW_EXTRACT" ]; then
-      EXTRACTED=$(node -e '
-        try {
-          const items = JSON.parse(process.argv[1]).filter(m => m.confidence >= 0.5);
-          if (items.length > 0) {
-            console.log("ATLAS_EXTRACT: " + items.length + " candidate(s)");
-            items.slice(0,3).forEach(m => console.log("  [" + m.type + "] " + m.preview.slice(0,80)));
-          }
-        } catch(e) {
-          process.stderr.write("atlas-extractor parse error: " + e.message + "\n");
-        }
-      ' "$RAW_EXTRACT" 2>>"$HOME/.claude/logs/hook-errors.log")
-      if [ -n "$EXTRACTED" ]; then
-        echo "$EXTRACTED" >> "$HANDOFF_FILE"
-      fi
-    fi
-  fi
+# ─── 0 + 1b. Action-graph bookkeeping + KG extraction — ONE process ──
+# `stop` = stats rollup (logs/action-graph-stats.jsonl) + KG `retrieved_in`
+# triples for the top-3 read targets (+ `user session_in <cwd>` when this is
+# not a git repo) + the ≤400-token hot-file digest reused by §1c. With
+# --extract-stdin (v10.16) the same process also runs atlas-extractor on the
+# handoff body and replies `<ATLAS_EXTRACT lines>\x1e<digest>` — two spawns
+# became one. Without a session id only the extractor is needed. Fail-open.
+DIGEST=""; EXTRACTED=""
+if [ -n "$SESSION_ID" ]; then
+  SESSION_IN_FLAG=""; [ "$IN_GIT" = 1 ] || SESSION_IN_FLAG="--session-in"
+  OUT=$(printf '%s' "$BODY" | node "$HOME/.claude/hooks/atlas-action-graph.js" stop "$SESSION_ID" --budget=400 --project="${PWD##*/}" --from="$TODAY" $SESSION_IN_FLAG --extract-stdin 2>>"$HOME/.claude/logs/hook-errors.log") || true
+  case "$OUT" in
+    *$'\x1e'*) EXTRACTED=${OUT%%$'\x1e'*}; DIGEST=${OUT#*$'\x1e'} ;;
+    *) DIGEST=$OUT ;;
+  esac
+  strip_nl EXTRACTED; strip_nl DIGEST
+elif [ -f "$HOME/.claude/hooks/atlas-extractor.js" ]; then
+  EXTRACTED=$(printf '%s' "$BODY" | node "$HOME/.claude/hooks/atlas-extractor.js" extract-stdin --summary 2>>"$HOME/.claude/logs/hook-errors.log") || true
 fi
+[ -n "$EXTRACTED" ] && BODY+="$EXTRACTED"$'\n'
+printf '%s' "$BODY" > "$HANDOFF_FILE" 2>/dev/null
 
 # ─── 1c. Session hot cache (L1 — per-CWD continuity for next session) ──
 # Tight ≤500-token summary read by session-start.sh. Composes deterministic
-# pieces (handoff fields, in_progress todos, action-graph hot files). No LLM
+# pieces (handoff fields, notes, action-graph hot files). No LLM
 # call — that's /reflect's job. Path: cache/session-hot/${cwd_slug}.md.
+# Built in memory from the variables above (v10.16) — the v10.15 block re-read
+# the handoff file through grep/sed/awk/head and capped it with wc/head/mv.
 SESSION_HOT_DIR="$HOME/.claude/cache/session-hot"
-mkdir -p "$SESSION_HOT_DIR" 2>/dev/null || true
+[ -d "$SESSION_HOT_DIR" ] || mkdir -p "$SESSION_HOT_DIR" 2>/dev/null || true
 SESSION_HOT_FILE="$SESSION_HOT_DIR/${CWD_SLUG}.md"
 
-{
-  echo "---"
-  echo "cwd: $(pwd)"
-  echo "ended_at: ${TODAY} ${NOW}"
-  [ -n "$SESSION_ID" ] && echo "session_id: ${SESSION_ID}"
-  echo "---"
-  echo ""
-  echo "## State at end"
-  if [ -f "$HANDOFF_FILE" ]; then
-    grep -E '^(branch|uncommitted_changes|workflow_state):' "$HANDOFF_FILE" 2>/dev/null | sed 's/^/- /'
-    RECENT=$(awk '/^recent_commits:/{flag=1; next} /^$/{flag=0} flag' "$HANDOFF_FILE" 2>/dev/null | head -3)
-    if [ -n "$RECENT" ]; then
-      echo "- recent_commits:"
-      echo "$RECENT" | sed 's/^/  /'
-    fi
-  fi
-  echo ""
+HOT="---"$'\n'"cwd: $PWD"$'\n'"ended_at: ${TODAY} ${NOW}"$'\n'
+[ -n "$SESSION_ID" ] && HOT+="session_id: ${SESSION_ID}"$'\n'
+HOT+="---"$'\n'$'\n'"## State at end"$'\n'
+# The `grep -E '^(branch|uncommitted_changes|workflow_state):' | sed 's/^/- /'`
+# lines in handoff-file order, then the recent_commits block indented twice.
+HOT+="- workflow_state: ${WORKFLOW_STATE}"$'\n'
+if [ "$IN_GIT" = 1 ]; then
+  HOT+="- branch: ${BRANCH}"$'\n'"- uncommitted_changes: ${CHANGES}"$'\n'
+fi
+if [ -n "$RECENT" ]; then
+  HOT+="- recent_commits:"$'\n'
+  _r=$RECENT; strip_nl _r
+  while IFS= read -r _l; do HOT+="  $_l"$'\n'; done <<< "$_r"
+fi
+HOT+=$'\n'
 
-  # Pending todos (in_progress + pending) from this session
-  if [ -d "$TODOS_DIR" ]; then
-    PENDING_FILES=$(grep -l '"in_progress"\|"pending"' "$TODOS_DIR"/*.json 2>/dev/null | head -2)
-    if [ -n "$PENDING_FILES" ]; then
-      echo "## Open"
-      for f in $PENDING_FILES; do
-        node -e '
-const fs = require("fs");
-try {
-  const todos = JSON.parse(fs.readFileSync(process.argv[1], "utf8"));
-  for (const t of todos) {
-    if (t.status === "in_progress") console.log("- [IN PROGRESS] " + (t.content || ""));
-    else if (t.status === "pending") console.log("- [PENDING] " + (t.content || ""));
-  }
-} catch(e) {}
-' "$f" 2>/dev/null
-      done
-      echo ""
-    fi
-  fi
-
-  # Action-graph hot files (top items by priority, ≤400 token budget)
-  if [ -n "$SESSION_ID" ]; then
-    DIGEST=$(node "$HOME/.claude/hooks/atlas-action-graph.js" digest "$SESSION_ID" --budget=400 2>/dev/null)
-    if [ -n "$DIGEST" ] && [ "$DIGEST" != "Action graph empty." ]; then
-      echo "## Hot files"
-      echo "$DIGEST"
-    fi
-  fi
-} > "$SESSION_HOT_FILE" 2>/dev/null
-
-# Hard cap at ~2500 chars (~500 tokens) — defense against grep/digest growth.
-if [ -f "$SESSION_HOT_FILE" ]; then
-  CHARS=$(wc -c < "$SESSION_HOT_FILE" 2>/dev/null || echo 0)
-  if [ "$CHARS" -gt 2500 ]; then
-    head -c 2500 "$SESSION_HOT_FILE" > "${SESSION_HOT_FILE}.tmp" 2>/dev/null \
-      && mv "${SESSION_HOT_FILE}.tmp" "$SESSION_HOT_FILE" 2>/dev/null
-    echo "" >> "$SESSION_HOT_FILE"
-    echo "<!-- truncated -->" >> "$SESSION_HOT_FILE"
-  fi
+# /remember's `handoff` route appends to <slug>.notes.md. It is the one part of
+# the hot cache this hook does not rebuild: notes written into the hot file
+# itself were truncated at the end of the same turn (fixed 2026-11-13). The
+# 14d session-hot prune expires it by mtime. Last 800 chars only.
+NOTES_FILE="$SESSION_HOT_DIR/${CWD_SLUG}.notes.md"
+if [ -s "$NOTES_FILE" ]; then
+  _n=$(<"$NOTES_FILE")
+  [ "${#_n}" -gt 800 ] && _n="${_n: -800}"
+  HOT+="## Notes"$'\n'"$_n"$'\n'$'\n'
 fi
 
+# Action-graph hot files (top items by priority, ≤400 token budget) —
+# computed once by the §0 `stop` call.
+if [ -n "$DIGEST" ] && [ "$DIGEST" != "Action graph empty." ]; then
+  # Files only: the grep / glob rows of the working set say nothing the next session can use
+  # (they were most of the 2.5 KB injected at every start in this folder).
+  _d=''
+  while IFS= read -r _l; do
+    [[ $_l == *'· grep "'* || $_l == *'· glob "'* ]] || _d+="$_l"$'\n'
+  done <<< "$DIGEST"
+  HOT+="## Hot files"$'\n'"$_d"
+fi
+
+# Hard cap at ~2500 chars (~500 tokens) — defense against grep/digest growth.
+# Byte semantics (what `wc -c` + `head -c` measured): length and slice under
+# LC_ALL=C count bytes, so a multibyte digest truncates exactly as before.
+hot_cap() {
+  local LC_ALL=C
+  if [ "${#HOT}" -gt 2500 ]; then
+    HOT="${HOT:0:2500}"$'\n'"<!-- truncated -->"$'\n'
+  fi
+}
+hot_cap
+printf '%s' "$HOT" > "$SESSION_HOT_FILE" 2>/dev/null
+
 # ─── 1d. Living Memory MEMORY.md regen — REMOVED v8.0.0 ─────────────
-# Living Memory was decommissioned; the vault (<your-vault-path>/wiki/personal/)
+# Living Memory was decommissioned; the vault (~/Documents/Wiki/wiki/personal/)
 # is the source of truth, with _index.md auto-generated per folder. No regen needed.
 
 # Echo handoff to terminal so user sees it
 echo ""
 echo "── SESSION HANDOFF ──────────────────────────────"
-cat "$HANDOFF_FILE" 2>/dev/null
+[ -f "$HANDOFF_FILE" ] && emit_file "$HANDOFF_FILE"
 echo "─────────────────────────────────────────────────"
 
 # ─── 3. Graphify auto-refresh (code-only, no LLM) ──────────────────
 # Only if a graph already exists in CWD and code files changed since last build.
-GRAPH_FILE="$(pwd)/graphify-out/graph.json"
+GRAPH_FILE="$PWD/graphify-out/graph.json"
 if [ -f "$GRAPH_FILE" ]; then
-  PYTHONUTF8=1 timeout 10 python3 -c "
+  PYTHONUTF8=1 timeout 10 python -c "
 import os, sys
 from pathlib import Path
 
@@ -289,7 +277,9 @@ fi
 # Hooks (post-tool-monitor.js) write to Node's os.tmpdir(); on Windows that
 # differs from /tmp. Resolve it the same way session-start.sh does.
 if [ -n "$SESSION_ID" ]; then
-  NODE_TMPDIR=$(node -e "process.stdout.write(require('os').tmpdir())" 2>/dev/null || echo "/tmp")
+  # Node's os.tmpdir() is TEMP/TMP on Windows and TMPDIR-or-/tmp on POSIX —
+  # read the env directly instead of spawning node to ask (v10.14).
+  NODE_TMPDIR="${TEMP:-${TMP:-${TMPDIR:-/tmp}}}"
   TRIGGER="$NODE_TMPDIR/claude-handoff-${SESSION_ID}.trigger"
   if [ -f "$TRIGGER" ]; then
     bash "$HOME/.claude/scripts/auto-continue.sh" "$SESSION_ID" &
@@ -300,7 +290,10 @@ fi
 # Archive older plan files to plans/archive/ on every session end. Fail-open.
 # Plans whose first line contains `<!-- keep -->` are exempt from archival.
 PLANS_DIR="$HOME/.claude/plans"
-if [ -d "$PLANS_DIR" ]; then
+# Spawn-gated (v10.14): only run the ls/tail pipeline when more than 5 live
+# plans exist — a bash glob count is free, and on most turns the answer is no.
+PLAN_FILES=("$PLANS_DIR"/*.md)
+if [ -d "$PLANS_DIR" ] && [ -e "${PLAN_FILES[0]}" ] && [ "${#PLAN_FILES[@]}" -gt 5 ]; then
   mkdir -p "$PLANS_DIR/archive" 2>/dev/null || true
   # Sort by mtime (newest first), skip top 5, archive the rest — unless kept.
   ls -t "$PLANS_DIR"/*.md 2>/dev/null | tail -n +6 | while read -r oldplan; do

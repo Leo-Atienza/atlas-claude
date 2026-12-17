@@ -172,11 +172,8 @@ const handleLootBoxPurchase = () => {
 - [ ] May include link to developer website for other purchase methods
 - [ ] May inform users of lower prices elsewhere
 - [ ] US storefront apps may include external purchase links without entitlement
-
-**Music Streaming Services Entitlements:**
-- [ ] May include link/buy button to developer website
-- [ ] May invite users to provide email for purchase links
-- [ ] Limited to specific storefronts
+- [ ] Links go to a permitted destination
+- [ ] Music streaming apps: the separate Music Streaming Services Entitlements bullet was removed on October 16, 2026 and folded into this entitlement
 
 **Fraud and Misconduct:**
 Misleading marketing, scams, or fraud results in removal from App Store and potentially Developer Program.

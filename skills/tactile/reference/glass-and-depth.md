@@ -20,6 +20,8 @@ Reserve glass for exactly three jobs:
 
 If you do use glass, it is all-or-nothing on the three layers below. A `BlurView` with only one of its layers is **AR-T25** and renders as a flat translucent gray panel — worse than an honest opaque card.
 
+**Reduce Transparency is part of the recipe (v10.22, AR-T32).** iOS users can turn transparency off (Settings › Accessibility › Display & Text Size). Read it with `AccessibilityInfo.isReduceTransparencyEnabled()` and keep it current with the `reduceTransparencyChanged` listener (both iOS only in React Native, checked 2026-10-21); when it is on, render the layer-1 tinted fill at full opacity in place of the `BlurView`. Apple's Liquid Glass follows the same split this page draws: glass for the controls and navigation that float over content, never for the content itself (AR-T33).
+
 ---
 
 ## The glass card — 3-layer recipe
@@ -41,7 +43,8 @@ function GlassCard({ children, isDark }: { children: React.ReactNode; isDark: bo
     <View style={[styles.card, styles.ambientShadow]}>
       {/* layer 1 — native blur (back). Android: real blur is OFF by default — opt in with
           blurMethod (SDK 55+) / experimentalBlurMethod (SDK 54). Without it Android renders a
-          flat gray panel = AR-T25. */}
+          flat gray panel = AR-T25. SDK 55+ also needs blurTarget={targetRef}, where targetRef is
+          the ref of a <BlurTargetView> wrapping the content behind the card (see Android opt-in). */}
       <BlurView
         intensity={Platform.select({ ios: 28, android: 18, web: 0 })}
         tint={isDark ? 'dark' : 'light'}
@@ -102,7 +105,7 @@ intensity={Platform.select({ ios: 50, android: 48, web: 0 })}
 
 `web: 0` because `BlurView` is a no-op on web — branch with `Platform.OS === 'web'` and apply CSS `backdrop-filter` there instead. The exact numbers are starting points; confirm them on a **release build**, not `expo start` — dev-mode Android often renders blur as a flat color (see [rn-translation-traps.md](rn-translation-traps.md) §15).
 
-**Android opt-in (critical):** these Android intensities only matter once Android blur is actually enabled. `blurMethod` (a.k.a. `experimentalBlurMethod` before SDK 55) defaults to `'none'` — set it to `'dimezisBlurView'` on the `BlurView` or Android renders no blur regardless of `intensity`. On SDK 55 the Dimezis path also requires wrapping the blurred content in a `BlurTargetView` and passing its ref via `blurTarget`, and it does **not** blur across a React Native `Modal` boundary. Because the exact prop name and setup are SDK-version-specific, check the current [expo-blur docs](https://docs.expo.dev/versions/latest/sdk/blur-view/) for your SDK before shipping Android glass.
+**Android opt-in (critical):** these Android intensities only matter once Android blur is actually enabled. `blurMethod` (a.k.a. `experimentalBlurMethod` before SDK 55) defaults to `'none'` — set it to `'dimezisBlurView'` on the `BlurView` or Android renders no blur regardless of `intensity`. On SDK 55 and later (checked against the SDK 58 docs, 2026-11-14) the Dimezis path also requires wrapping the blurred content in a `BlurTargetView` (imported from `expo-blur`) and passing its ref via `blurTarget`; one `BlurTargetView` can serve several `BlurView`s, and it does **not** blur across a React Native `Modal` boundary. Because the exact prop name and setup are SDK-version-specific, check the current [expo-blur docs](https://docs.expo.dev/versions/latest/sdk/blur-view/) for your SDK before shipping Android glass.
 
 ---
 

@@ -12,7 +12,7 @@ Router for React Native upgrade workflows. Start with core Upgrade Helper instru
 
 - Ensure the repo is clean or on a dedicated upgrade branch.
 - Know which package manager the repo uses (`npm`, `yarn`, `pnpm`, `bun`).
-- Use Node.js `20.19.4+`, Java `17`, and Xcode `16.4+` (with Command Line Tools), following https://reactnative.dev/docs/set-up-your-environment.
+- Use Node.js `22.13+` (react-native 0.88 `engines`: `^22.13.0 || ^24.3.0 || >= 26.0.0`, read from npm 2026-11-14; check `npm view react-native@<target> engines` for the version you are moving to), Java `17`, and Xcode `16.4+` (with Command Line Tools), following https://reactnative.dev/docs/set-up-your-environment.
   - Optional: use [Xcodes](https://github.com/XcodesOrg/XcodesApp) to manage Xcode versions.
 - Verify active versions before upgrading: `node -v`, `java -version`.
 - Verify Android Studio is installed.
@@ -48,5 +48,5 @@ Router for React Native upgrade workflows. Start with core Upgrade Helper instru
 
 ## Related Skills
 
-- [native-platform-setup.md](../../react-native-best-practices/references/native-platform-setup.md) - Tooling and native dependency basics
-- [native-android-16kb-alignment.md](../../react-native-best-practices/references/native-android-16kb-alignment.md) - Third-party library alignment for Google Play
+- `native-platform-setup.md` in the `react-native` skill (see `skills/SYMLINKS.md`) - Tooling and native dependency basics
+- `native-android-16kb-alignment.md` in the same skill - Third-party library alignment for Google Play

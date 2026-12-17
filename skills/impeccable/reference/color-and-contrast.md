@@ -60,8 +60,8 @@ e.g. `?colors=0f1a17-f7faf9-0f7a68-d6ece7-c2703d&fonts=Clash+Display-Cabinet+Gro
 | Content Type | AA Minimum | AAA Target |
 |--------------|------------|------------|
 | Body text | 4.5:1 | 7:1 |
-| Large text (18px+ or 14px bold) | 3:1 | 4.5:1 |
-| UI components, icons | 3:1 | 4.5:1 |
+| Large text (≥ 24px, or ≥ 18.5px bold: WCAG's 18pt / 14pt bold) | 3:1 | 4.5:1 |
+| UI components, icons (1.4.11 Non-text Contrast) | 3:1 | none: 1.4.11 is AA only; focus rings have 2.4.13 Focus Appearance |
 | Non-essential decorations | None | None |
 
 **The gotcha**: Placeholder text still needs 4.5:1. That light gray placeholder you see everywhere? Usually fails WCAG.
@@ -96,7 +96,7 @@ Pure gray (`oklch(50% 0 0)`) and pure black (`#000`) don't exist in nature—rea
 
 ### Testing
 
-Don't trust your eyes — and don't trust a spec sheet either: on a real client build a gray was asserted AA-passing in five separate specs and measured 4.21:1 on one of its two grounds. Compute every shipped pair from the real tokens:
+Don't trust your eyes — and don't trust a spec sheet either: on one build a gray was asserted AA-passing in five separate specs and measured 4.21:1 on one of its two grounds. Compute every shipped pair from the real tokens:
 
 ```bash
 node ~/.claude/skills/impeccable/scripts/check-contrast.mjs --init --css src/index.css  # once: scaffold contrast-pairs.json

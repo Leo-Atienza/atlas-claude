@@ -40,6 +40,7 @@ const SKIP_EXT = new Set([
 ]);
 
 const SKIP_DIR = new Set(['.git', 'node_modules']);
+const CRLF = String.fromCharCode(13, 10);
 
 // --- Config -----------------------------------------------------------------
 
@@ -57,12 +58,16 @@ function loadIdentity() {
   return {
     usernames: list('usernames'),
     names: list('names'),
+    people: list('people'),
     emails: list('emails'),
     school: list('school'),
     courses: list('courses'),
     projects: list('projects'),
     protected: list('protected'),
     allowExamples: list('allowExamples'),
+    replacements: list('replacements'),
+    edits: list('edits'),
+    finalEdits: list('finalEdits'),
   };
 }
 
@@ -71,35 +76,33 @@ const IDENTITY = loadIdentity();
 // --- Rule construction ------------------------------------------------------
 
 const esc = (s) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+// `_` counts as a word character for \b, so \bABC123\b misses Team01_ABC123_X. Only letters and digits bound a name here.
+const L = '(?<![A-Za-z0-9])';
+const R = '(?![A-Za-z0-9])';
+
+/** True when position `at` opens a sentence, a list item or a table cell. */
+function startsSentence(text, at) {
+  const before = text.slice(Math.max(0, at - 40), at);
+  return /(?:^|\n)[ \t]*(?:(?:[-*>#|]+|\d+\.)[ \t]+)*[*_("]*$/.test(at > 40 ? ` ${before}` : before) || /[.!?][)"*_]*[ \t]+[*_("]*$/.test(before);
+}
 
 /** Ordered replacement rules; most specific patterns must come first. */
 function buildRules() {
   const rules = [];
 
-  for (const u of IDENTITY.usernames) {
-    const u_ = esc(u);
-    rules.push(
-      [new RegExp(`[Cc]:[\\\\/]Users[\\\\/]${u_}[\\\\/]\\.claude[\\\\/]`, 'g'), '~/.claude/'],
-      [new RegExp(`/c/Users/${u_}/\\.claude/`, 'g'), '~/.claude/'],
-      [new RegExp(`[Cc]:[\\\\/]Users[\\\\/]${u_}[\\\\/]\\.agents[\\\\/]`, 'g'), '~/.agents/'],
-      [new RegExp(`/c/Users/${u_}/\\.agents/`, 'g'), '~/.agents/'],
-      [new RegExp(`[Cc]:[\\\\/]Users[\\\\/]${u_}[\\\\/]Documents[\\\\/]Wiki[\\\\/]`, 'g'), '<your-vault-path>/'],
-      [new RegExp(`/c/Users/${u_}/Documents/Wiki/`, 'g'), '<your-vault-path>/'],
-      [new RegExp(`[Cc]--Users-${u_}--claude`, 'g'), '<your-cwd-slug>'],
-      [new RegExp(`[Cc]_Users_${u_}_\\.claude`, 'g'), '<your-cwd-slug>'],
-      [new RegExp(`[Cc]_Users_${u_}`, 'g'), '<your-cwd-slug>'],
-      [new RegExp(`[Cc]:[\\\\/]Users[\\\\/]${u_}[\\\\/]`, 'g'), '~/'],
-      [new RegExp(`/c/Users/${u_}/`, 'g'), '~/'],
-      [new RegExp(`[Cc]:[\\\\/]Users[\\\\/]${u_}\\b`, 'g'), '~'],
-      [new RegExp(`\\b${u_}\\b`, 'g'), '<user>'],
-    );
-  }
-
-  // Personal knowledge vault referenced without a drive prefix.
-  rules.push([/~\/Documents\/Wiki\//g, '<your-vault-path>/']);
-
   for (const e of IDENTITY.emails) {
     rules.push([new RegExp(esc(e), 'gi'), '<your-email>']);
+  }
+
+  for (const u of IDENTITY.usernames) {
+    const home = `(?:[A-Za-z]:|/[a-z](?=/))[\\\\/]+Users[\\\\/]+${esc(u)}`;
+    rules.push(
+      [new RegExp(`[Cc]--Users-${esc(u)}--claude`, 'g'), '<your-cwd-slug>'],
+      [new RegExp(`[Cc]--Users-${esc(u)}`, 'g'), '<your-home-slug>'],
+      [new RegExp(`[Cc]_Users_${esc(u)}(?:_\\.claude)?`, 'g'), '<your-cwd-slug>'],
+      [new RegExp(`${home}${R}`, 'gi'), '~'],
+      [new RegExp(`${L}${esc(u)}${R}`, 'gi'), '<user>'],
+    );
   }
 
   // Names, longest first. Possessive and hyphenated forms before the bare name.
@@ -108,18 +111,23 @@ function buildRules() {
   for (const n of byLength) {
     const n_ = esc(n);
     rules.push(
-      [new RegExp(`\\b${n_}'s\\b`, 'gi'), "the user's"],
-      [new RegExp(`\\b${n_}-(requested|approved|confirmed|reported|authored|driven|facing|only)\\b`, 'gi'), 'user-$1'],
-      [new RegExp(`\\b${n_}\\b`, 'gi'), 'the user'],
+      [new RegExp(`${L}${n_}-(requested|approved|confirmed|reported|authored|driven|facing|only|context)${R}`, 'gi'), 'user-$1'],
+      [new RegExp(`${L}${esc(n.toUpperCase())}${R}`, 'g'), 'USER'],
+      [new RegExp(`${L}${n_}${R}`, 'gi'), (_, at, text) => (startsSentence(text, at) ? 'The user' : 'the user')],
     );
+  }
+  // Other people (teammates, teachers): longest first, so a full name goes before its first name.
+  for (const p of [...IDENTITY.people].sort((a, b) => b.length - a.length)) {
+    rules.push([new RegExp(`${L}${esc(p)}${R}`, 'gi'), 'teammate']);
   }
 
   // Longest first, so a compound entry is consumed whole before a shorter
   // entry that is a prefix of it would partially match.
   const longest = (arr) => [...arr].sort((a, b) => b.length - a.length);
-  for (const s of longest(IDENTITY.school)) rules.push([new RegExp(`\\b${esc(s)}`, 'gi'), '[school]']);
-  for (const c of longest(IDENTITY.courses)) rules.push([new RegExp(`\\b${esc(c)}\\b`, 'gi'), '[course]']);
-  for (const p of longest(IDENTITY.projects)) rules.push([new RegExp(`\\b${esc(p)}`, 'gi'), '[personal-project]']);
+  for (const s of longest(IDENTITY.school)) rules.push([new RegExp(`${L}${esc(s)}`, 'gi'), '[school]']);
+  // A course becomes another valid code, not a placeholder: tests and folder rules match on the shape.
+  longest(IDENTITY.courses).forEach((c, i) => rules.push([new RegExp(`${L}${esc(c)}${R}`, 'gi'), `ABC${101 + i}`]));
+  for (const p of longest(IDENTITY.projects)) rules.push([new RegExp(`${L}${esc(p)}`, 'gi'), 'example-project']);
 
   return rules;
 }
@@ -138,26 +146,50 @@ const protect = (text) =>
 const restore = (text) =>
   IDENTITY.protected.reduce((acc, p, i) => acc.split(TOKEN(i)).join(p), text);
 
-function sanitize(text) {
-  let out = protect(text);
+/**
+ * Hand edits for single files. `edits` run on the live text before anything else; `finalEdits` run on the
+ * scrubbed text, so their passages are written in public wording.
+ *   { file, from, to }        swap one exact passage
+ *   { file, dropLinesWith }   remove every line holding this text
+ * An edit that matches nothing is an error: the live file changed, so the passage needs a new look.
+ */
+const missedEdits = [];
+function applyEdits(text, relName, edits) {
+  let out = text;
+  for (const e of edits) {
+    if (e.file !== relName) continue;
+    const next = e.dropLinesWith
+      ? out.split('\n').filter((l) => !l.includes(e.dropLinesWith)).join('\n')
+      : out.split(e.from).join(e.to);
+    if (next === out) missedEdits.push(`${relName}: ${JSON.stringify((e.from || e.dropLinesWith).slice(0, 80))}`);
+    out = next;
+  }
+  return out;
+}
+
+function sanitize(text, relName) {
+  // LF everywhere: CRLF breaks shell scripts on Mac and Linux, and edits are written with LF.
+  let out = protect(applyEdits(text.replaceAll(CRLF, '\n'), relName, IDENTITY.edits));
+  for (const [from, to] of IDENTITY.replacements) out = out.split(from).join(to);
   for (const [re, rep] of RULES) out = out.replace(re, rep);
-  return restore(out);
+  return applyEdits(restore(out), relName, IDENTITY.finalEdits);
 }
 
 // --- Leak detection ---------------------------------------------------------
 
 function buildLeakPatterns() {
   const pats = [];
-  for (const u of IDENTITY.usernames) pats.push([`username:${u}`, new RegExp(`\\b${esc(u)}\\b`, 'i')]);
+  for (const u of IDENTITY.usernames) pats.push([`username:${u}`, new RegExp(esc(u), 'i')]);
   for (const e of IDENTITY.emails) pats.push([`email:${e}`, new RegExp(esc(e), 'i')]);
   // Case-insensitive, and school/project names match as prefixes so glued
   // variants (name run together with a suffix) cannot slip past the gate.
   // List spaced, hyphenated, and glued spellings separately in the config —
   // a word-boundary match alone will not catch all three.
-  for (const n of IDENTITY.names) pats.push([`name:${n}`, new RegExp(`\\b${esc(n)}\\b`, 'i')]);
-  for (const s of IDENTITY.school) pats.push([`school:${s}`, new RegExp(`\\b${esc(s)}`, 'i')]);
-  for (const c of IDENTITY.courses) pats.push([`course:${c}`, new RegExp(`\\b${esc(c)}\\b`, 'i')]);
-  for (const p of IDENTITY.projects) pats.push([`project:${p}`, new RegExp(`\\b${esc(p)}`, 'i')]);
+  for (const n of IDENTITY.names) pats.push([`name:${n}`, new RegExp(`${L}${esc(n)}${R}`, 'i')]);
+  for (const p of IDENTITY.people) pats.push([`person:${p}`, new RegExp(`${L}${esc(p)}${R}`, 'i')]);
+  for (const s of IDENTITY.school) pats.push([`school:${s}`, new RegExp(esc(s), 'i')]);
+  for (const c of IDENTITY.courses) pats.push([`course:${c}`, new RegExp(esc(c), 'i')]);
+  for (const p of IDENTITY.projects) pats.push([`project:${p}`, new RegExp(esc(p), 'i')]);
   // Credential shapes must never appear, regardless of identity config.
   pats.push(
     ['secret:anthropic-key', /sk-ant-[A-Za-z0-9._-]{8,}/],
@@ -166,6 +198,11 @@ function buildLeakPatterns() {
     ['secret:aws-key', /\bAKIA[0-9A-Z]{16}\b/],
     ['secret:slack-token', /\bxox[baprs]-[A-Za-z0-9-]{10,}/],
     ['secret:private-key', /-----BEGIN [A-Z ]*PRIVATE KEY-----/],
+    ['secret:openrouter-key', /\bsk-or-[A-Za-z0-9-]{16,}/],
+    ['secret:firecrawl-key', /\bfc-[a-f0-9]{32}\b/],
+    ['secret:google-key', /\bAIza[A-Za-z0-9_-]{35}/],
+    ['secret:jwt', /\beyJ[A-Za-z0-9_-]{15,}\.eyJ[A-Za-z0-9_-]{15,}/],
+    ['secret:vercel-id', /\b(?:prj|team)_[A-Za-z0-9]{20,}\b/],
   );
   return pats;
 }
@@ -199,21 +236,11 @@ function* walk(dir) {
 
 function isTextFile(file) {
   if (SKIP_EXT.has(path.extname(file).toLowerCase())) return false;
-  let fd;
-  try {
-    fd = fs.openSync(file, 'r');
-    const buf = Buffer.alloc(4096);
-    const n = fs.readSync(fd, buf, 0, 4096, 0);
-    const head = buf.subarray(0, n);
-    // NUL byte is the standard binary heuristic.
-    if (head.includes(0)) return false;
-    // Reject invalid UTF-8: decoding then writing back would corrupt the file.
-    return !head.toString('utf8').includes('�');
-  } catch {
-    return false;
-  } finally {
-    if (fd !== undefined) fs.closeSync(fd);
-  }
+  const buf = fs.readFileSync(file);
+  if (buf.subarray(0, 4096).includes(0)) return false; // NUL byte: the standard binary test
+  // Decode the whole file. A 4 KB sample can end inside a multi-byte character, which made plain
+  // Markdown look binary, so it was neither scrubbed nor scanned.
+  try { new TextDecoder('utf-8', { fatal: true }).decode(buf); return true; } catch { return false; }
 }
 
 // --- Main -------------------------------------------------------------------
@@ -236,26 +263,27 @@ function main() {
   let scanned = 0;
   let changed = 0;
   const leakFiles = [];
+  const notText = []; // never scrubbed or scanned: printed so a person opens each one
 
   for (const file of walk(target)) {
-    if (!isTextFile(file)) continue;
+    if (!isTextFile(file)) { notText.push(path.relative(target, file).replace(/\\/g, '/')); continue; }
     scanned++;
 
     const original = fs.readFileSync(file, 'utf8');
+    const relName = path.relative(target, file).replace(/\\/g, '/');
 
     if (check) {
-      let leaks = findLeaks(original);
+      let leaks = [...findLeaks(original), ...findLeaks(relName).map((l) => ({ ...l, label: `file name, ${l.label}` }))];
       // Allowlisted docs may contain credential-SHAPED examples (pattern tables,
       // truncated PEM stubs). Identity findings are never suppressed.
-      const rel = path.relative(target, file).replace(/\\/g, '/');
-      if (IDENTITY.allowExamples.some((a) => rel.endsWith(a))) {
+      if (IDENTITY.allowExamples.some((a) => relName.endsWith(a))) {
         leaks = leaks.filter((l) => !l.label.startsWith('secret:'));
       }
       if (leaks.length) leakFiles.push({ file, leaks });
       continue;
     }
 
-    const cleaned = sanitize(original);
+    const cleaned = sanitize(original, relName);
     if (cleaned !== original) {
       changed++;
       if (dryRun) console.log(`would clean: ${path.relative(target, file)}`);
@@ -265,6 +293,7 @@ function main() {
 
   if (check) {
     console.log(`scanned ${scanned} text file(s)`);
+    console.log(`NOT scanned, open by hand: ${notText.length} file(s)${notText.map((n) => `\n  ${n}`).join('')}`);
     if (leakFiles.length === 0) {
       console.log('CLEAN — no personal identifiers or credential shapes found');
       process.exit(0);
@@ -278,6 +307,10 @@ function main() {
   }
 
   console.log(`scanned ${scanned} text file(s); ${dryRun ? 'would clean' : 'cleaned'} ${changed}`);
+  if (missedEdits.length) {
+    console.error(`\n${missedEdits.length} edit(s) matched nothing (already scrubbed, or the live text changed):\n  ${missedEdits.join('\n  ')}`);
+    process.exit(1);
+  }
 }
 
 main();

@@ -34,9 +34,9 @@ function isoWeek(d) {
   const wk = Math.ceil(((t - yStart) / 86400000 + 1) / 7);
   return `${t.getUTCFullYear()}-W${String(wk).padStart(2, '0')}`;
 }
-function readJsonl(p, sinceMs) {
-  try { return fs.readFileSync(p, 'utf8').trim().split('\n').filter(Boolean).map((l) => { try { return JSON.parse(l); } catch { return null; } }).filter(Boolean).filter((o) => !sinceMs || !o.ts || Date.parse(o.ts) >= sinceMs); } catch { return []; }
-}
+const sharedReadJsonl = require('../hooks/lib/jsonl').readJsonl; // v10.31 F25
+const { tokensKeptOff } = require('../hooks/lib/delegation-savings');
+function readJsonl(p, sinceMs) { return sharedReadJsonl(p, { since: sinceMs || 0 }) || []; }
 function pct(n, d) { return d ? Math.round((n / d) * 100) : null; }
 
 function compute() {
@@ -51,7 +51,11 @@ function compute() {
   const accepted = okDele.filter((d) => !d.escalated).length;             // acceptance = ok AND not escalated (same population — audit fix)
   const schemaCalls = dele.filter((d) => d.schema_ok !== null && d.schema_ok !== undefined);
   const schemaOk = schemaCalls.filter((d) => d.schema_ok === true).length;
-  m.delegations = { volume_7d: dele.length, volume_all: deleAll.length, ok: okDele.length, acceptance_pct: pct(accepted, dele.length), escalation_pct: pct(escalated, dele.length), schema_ok_pct: pct(schemaOk, schemaCalls.length), schema_n: schemaCalls.length };
+  // v10.16 item 12: tokens kept off Claude (raw bytes taken in locally − digest bytes, ÷4)
+  // and the candidate count (large outputs that still went through Claude).
+  const keptOff = tokensKeptOff(dele);
+  const cands = readJsonl(path.join(CLAUDE, 'logs', 'local-llm-candidates.jsonl'), since7);
+  m.delegations = { volume_7d: dele.length, volume_all: deleAll.length, ok: okDele.length, acceptance_pct: pct(accepted, dele.length), escalation_pct: pct(escalated, dele.length), schema_ok_pct: pct(schemaOk, schemaCalls.length), schema_n: schemaCalls.length, kept_off_claude_tokens_7d: keptOff, candidates_7d: cands.length, candidate_tokens_7d: Math.round(cands.reduce((s, c) => s + (c.bytes || 0), 0) / 4) };
 
   // Recall (E2c)
   const recall = readJsonl(path.join(CLAUDE, 'cache', 'recall-canary-metric.jsonl'));
@@ -87,6 +91,27 @@ function loadPrior() {
   try { return fs.readdirSync(SCOREDIR).filter((f) => f.endsWith('.md')).sort().slice(-4).map((f) => { const r = fs.readFileSync(path.join(SCOREDIR, f), 'utf8'); const j = r.match(/<!--DATA (.+?)-->/); return j ? JSON.parse(j[1]) : null; }).filter(Boolean); } catch { return []; }
 }
 
+// Reliability (v10.55): the last two rows of logs/reliability-trend.jsonl, written by
+// scripts/reliability-trend.js (the weekly self-upgrade task records one a week).
+function reliabilitySection() {
+  try {
+    const { latest, flags } = require('./reliability-trend');
+    const { cur, prev } = latest();
+    if (!cur) return '## Reliability\n- n/a — no row in logs/reliability-trend.jsonl yet\n';
+    const t = cur.tests, h = cur.hooks || {}, f = flags(cur, prev);
+    const ms = (id) => (h[id] ? `${h[id].p50}/${h[id].p95} ms` : 'n/a');
+    return `## Reliability (measured ${cur.ts.slice(0, 10)}${prev ? `, compared with ${prev.ts.slice(0, 10)}` : ''})
+- Doctor: **${cur.doctor.failures} failure(s)**, ${cur.doctor.warnings} warning(s), ${cur.doctor.validators} validators${trendArrow(cur.doctor.failures, prev?.doctor?.failures)}
+- Tests: ${t ? `node **${t.node_pass}** pass / ${t.node_fail} fail · gate **${t.gate_pass}** pass / ${t.gate_fail} fail · python ${t.py_ok ? 'ok' : 'FAILED'}` : 'not run for this row'}
+- Recall eval: **${cur.recall.hit3}/${cur.recall.n}** hit@3 (MRR ${cur.recall.mrr}, measured ${cur.recall.measured})
+- Router time in process, p50/p95: pre-tool ${ms('pre-tool-router')} · post-tool ${ms('post-tool-router')} · prompt ${ms('prompt-router')} · session start ${ms('session-start-router')}
+- Session start context: **${cur.session_start.median_tokens?.toLocaleString('en-US') ?? 'n/a'}** tokens median (n=${cur.session_start.n})${trendArrow(cur.session_start.median_tokens, prev?.session_start?.median_tokens)}
+- Lessons: ${cur.lessons.with_trigger} with a trigger · ${cur.lessons.hits} hits · ${cur.lessons.recurring} recurring · ${cur.lessons.unrecorded_repeats} repeating failures with no lesson
+- Canary: ${f.length ? f.map((x) => `**${x}**`).join(' · ') : 'no drop against the row before'}
+`;
+  } catch (e) { return `## Reliability\n- n/a — ${String(e.message).slice(0, 80)}\n`; }
+}
+
 function render(week, m, prior) {
   const last = prior[prior.length - 1];
   const d = m.delegations, r = m.recall, c = m.corrections;
@@ -109,6 +134,7 @@ Script-computed (A9). Every rate is paired with its volume — an acceptance rat
 - Volume: **${d.volume_7d}** in 7d (${d.volume_all} all-time)
 - Acceptance (ok & not escalated): **${dAcc == null ? 'n/a' : dAcc + '%'}**${trendArrow(dAcc, dAccPrev)}  (n=${d.volume_7d})
 - Escalation rate: ${d.escalation_pct == null ? 'n/a' : d.escalation_pct + '%'}  ·  Schema-valid: ${d.schema_ok_pct == null ? 'n/a' : d.schema_ok_pct + '%'} (n=${d.schema_n})
+- Tokens kept off Claude (digests/files/drafts): **~${(d.kept_off_claude_tokens_7d || 0).toLocaleString('en-US')}**${trendArrow(d.kept_off_claude_tokens_7d, last?.delegations?.kept_off_claude_tokens_7d)}  ·  candidates still through Claude: ${d.candidates_7d ?? 'n/a'} (~${(d.candidate_tokens_7d || 0).toLocaleString('en-US')} tokens)
 
 ## Recall (canary hit@5)
 - ${r ? `**${rHit}%**${trendArrow(rHit, rHitPrev)}  (${r.volume} canaries, ${r.model})` : 'n/a — no recall-canary-metric yet'}
@@ -123,6 +149,7 @@ Script-computed (A9). Every rate is paired with its volume — an acceptance rat
 ## Watchers (F5 loop health)
 - Runs (7d): ${m.watchers.runs_7d}  ·  skipped: ${m.watchers.skipped}  ·  errors: ${m.watchers.errors}
 
+${reliabilitySection()}
 ## Not yet measurable
 - Suggestion acceptance: ${m.suggestion_acceptance}
 - Time-to-green on templates: ${m.time_to_green_templates}

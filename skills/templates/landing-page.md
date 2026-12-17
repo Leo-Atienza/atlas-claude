@@ -27,4 +27,4 @@ src/
 - [ ] Lighthouse 95+
 
 ## Skills to Load
-**impeccable** (SK-102 — the web build entry point; loads frontend-design SK-005), plus the motion stack as needed: SK-047 (motion), SK-042/SK-044 (GSAP), SK-048 (Lenis). (Former SK-083/SK-054/SK-084 routing is archived.)
+**impeccable** (SK-102 — the web build entry point; loads frontend-design SK-005), plus the motion stack as needed: SK-042 (web motion: CSS keyframes, Motion, Lenis, GSAP). (Former SK-083/SK-054/SK-084 routing is archived.)

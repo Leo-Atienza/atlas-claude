@@ -13,6 +13,18 @@ Write the actual copy from the brief BEFORE building layout. Real copy drives st
 - Placeholder text found at audit = build failure (audit-rules.md, group F).
 - Missing facts? Ask, or write honest copy without them. NEVER fabricate stats, customer counts, or testimonials.
 
+## The copy pre-pass (2026-09) — write it before the build, not inside it
+
+`craft.md` Step 3.0 has said *real copy first* since v8.7. It was unmechanised: the copy got written inside the same expensive pass that was also making layout decisions — exactly when it turns into filler. So the copy is a **cheap pre-pass that runs before the build**, and the build receives approved strings.
+
+1. **Brief in → sections out.** For each section the page needs: the component-archetype id (`component-archetypes.md` — H2, S2, F3, C3, T1, Ft5 …) and the actual copy — headline, subhead, body, the CTA label that names the action.
+2. **Variations for the user to pick.** 2–3 headline and CTA variations per section, one line each, distinct in *argument shape* (the H1 formulas below), not in adjectives.
+3. **The local-LLM gate — this is precisely its case.** Section-copy drafting from a brief is "can a small model answer this from only this text?" — yes. Route the first draft through `local_llm_agent` with `files:` pointing at the brief and `.impeccable.md` (never paste them), a direct imperative prompt ("Write 3 headline options and 2 CTA labels for the hero of a bakery landing page; the loaf is baked at 5 am and sold out by noon; no adjectives from this list: …"), no template (phrasing beats templates, measured 2026-08-30). Zero cost for the draft; Claude does the judgment — the Seven Sweeps below, the ban lists, the voice.
+4. **Honest copy rides along.** If the user did not supply a metric, do not invent one: a real number, a labelled placeholder (`—` + "metric to confirm"), or **change the archetype** — a stat-led hero (H4) with no real stats is not a stat-led hero, a testimonial block (T1–T3) with no real quotes does not exist. `copy-verification.md` catches fabrications after the fact; this stops them being written. AR-42 / AR-83 are the detectors behind it.
+5. **Output = one design prompt** with every section mapped (`H2 · S2 · F3 · C2 · Ft5`) and every string approved. Then build. Approved copy shapes structure; the reverse never works.
+
+Skip the pre-pass for a component, a copy-free artifact, or a project whose copy is already final (a CMS-fed site, a portfolio with a verified source substrate) — then Step 3.0 is a read, not a write.
+
 ## Research Before Writing
 
 1. **Context check:** read `.impeccable.md` Design Context, plus `.claude/product-marketing.md` if present. Only ask for gaps.

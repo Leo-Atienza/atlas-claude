@@ -1,21 +1,23 @@
 ---
 name: drizzle-neon
-description: "Drizzle ORM 0.45 + Neon serverless Postgres for Next.js 16: schemas, HTTP vs WebSocket connections, migrations, RSC patterns, and this environment's Neon MCP tools."
-version: 1.0.0
+description: "Drizzle ORM 0.45 + Neon serverless Postgres for Next.js 16: schemas, HTTP vs WebSocket connections, migrations, RSC and cache-tag patterns, and this environment's Neon MCP tools."
+version: 2.0.0
 license: MIT
 ---
 
 # Drizzle ORM + Neon Postgres for Next.js 16
 
-The 2026 serverless-native database stack. SQL-like TypeScript queries, types inferred from schema, ~60KB Drizzle client (vs Prisma's ~500KB+), zero codegen step, first-class edge runtime support.
+The serverless-native database stack. SQL-like TypeScript queries, types inferred from schema, a small runtime-only client, zero codegen step.
 
-## Version pairing (verified 2026-07-04 via `npm view`)
+Before coding in a project, read its installed version (`npm ls drizzle-orm`). **The Drizzle docs site now defaults to the v1 RC API** (install lines say `drizzle-orm@rc`, relations use `defineRelations`); on 0.45 use the 0.45 patterns below. Docs index for agents: <https://orm.drizzle.team/llms.txt>.
+
+## Version pairing (verified 2026-11-14 via `npm view`)
 
 | Package | Version | Notes |
 |---|---|---|
-| `drizzle-orm` | `^0.45` | Core ORM, runtime-only ~60KB. Stable line (0.45.2 as of 2026-07-04). **v1.0 is RC-only** (1.0.0-rc.4, 2026-06-27 — relations v2, codec system, drizzle-kit SDK + MCP server); stay on 0.45 until GA, then follow the [v1 upgrade guide](https://orm.drizzle.team/docs/upgrade-v1). |
-| `drizzle-kit` | latest | CLI for migrations + studio |
-| `@neondatabase/serverless` | latest | Neon's HTTP/WebSocket driver — edge-native |
+| `drizzle-orm` | `^0.45` | `latest` is 0.45.4. **v1.0 is still RC-only** (`rc` tag 1.0.0-rc.5: relations v2, codec system); stay on 0.45 until GA, then follow the [v1 upgrade guide](https://orm.drizzle.team/docs/upgrade-v1). |
+| `drizzle-kit` | `^0.31` | 0.31.11. CLI for migrations + studio. |
+| `@neondatabase/serverless` | `^1.2` | 1.2.1. Neon's HTTP/WebSocket driver. Since 1.0 `neon()` is tagged-template only: `` sql`...` ``, or `sql.query(text, params)` for a string plus params. |
 | `dotenv` (or use Next.js env) | optional | Local env loading for migration scripts |
 
 ## Install
@@ -46,9 +48,9 @@ export const users = pgTable('users', {
   email: text('email').notNull().unique(),
   name: text('name').notNull(),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
-}, (t) => ({
-  emailIdx: index('users_email_idx').on(t.email),
-}));
+}, (t) => [
+  index('users_email_idx').on(t.email),   // array form; the object form is deprecated since 0.36
+]);
 
 export const posts = pgTable('posts', {
   id: uuid('id').primaryKey().defaultRandom(),
@@ -71,7 +73,7 @@ export type NewPost = typeof posts.$inferInsert;
 
 Neon offers two transport modes via `@neondatabase/serverless`. Choose by runtime:
 
-### HTTP (recommended default — Vercel Edge + Node)
+### HTTP (recommended default)
 
 ```ts
 // db/index.ts
@@ -96,7 +98,10 @@ const pool = new Pool({ connectionString: process.env.DATABASE_URL });
 export const db = drizzle({ client: pool, schema });
 ```
 
-Required for `db.transaction(async (tx) => { ... })`. Slightly heavier — uses persistent WebSocket. Edge-compatible.
+Required for `db.transaction(async (tx) => { ... })`. Slightly heavier: it holds a WebSocket.
+
+- **Node (the default Next.js runtime, Vercel Fluid compute):** the module-level pool above is right. Node 21 or older has no global `WebSocket`: `npm install ws`, then `import ws from 'ws'; neonConfig.webSocketConstructor = ws;` (`neonConfig` from `@neondatabase/serverless`).
+- **Edge runtimes:** a pool cannot outlive one request. Create it, use it and `await pool.end()` inside the request handler, never at module level.
 
 ## Queries (SQL-shaped TypeScript)
 
@@ -141,6 +146,8 @@ await db.delete(posts).where(eq(posts.id, created.id));
 ```
 
 ## Relational queries (eager loading with types)
+
+This is the 0.45 API (`relations()` + `db.query`). In v1 it becomes `defineRelations()` with an object-style `where`; do not mix the two.
 
 ```ts
 // db/schema.ts (additional)
@@ -204,7 +211,7 @@ Committed migration files give you a reviewable, reversible audit trail. Run `mi
 ### Drizzle Studio (local DB GUI)
 
 ```bash
-npx drizzle-kit studio   # localhost browser GUI for your DB
+npx drizzle-kit studio   # serves on 127.0.0.1:4983; open https://local.drizzle.studio
 ```
 
 Faster than psql for ad-hoc browsing.
@@ -239,7 +246,11 @@ export default async function PostsPage() {
 
 ### With Cache Components (`use cache`)
 
+Needs `cacheComponents: true` in `next.config.ts` (the `create-next-app` default since 16.4).
+
 ```tsx
+import { cacheLife, cacheTag } from 'next/cache';
+
 async function getPublishedPosts() {
   'use cache';
   cacheLife('hours');
@@ -248,16 +259,19 @@ async function getPublishedPosts() {
 }
 ```
 
-Pair with `revalidateTag('posts')` from a Server Action after a mutation — fresh data on next read, no client refetch needed.
+After a mutation, invalidate the tag. In Next 16 the single-argument `revalidateTag('posts')` is deprecated:
 
-### Server Action with optimistic invalidation
+- `updateTag('posts')`: Server Actions only; the user who made the change sees it on the next render (read-your-writes).
+- `revalidateTag('posts', 'max')`: works in Route Handlers too; serves stale while it refreshes in the background.
+
+### Server Action that invalidates the cache
 
 ```tsx
 'use server';
 
 import { db } from '@/db';
 import { posts } from '@/db/schema';
-import { revalidateTag } from 'next/cache';
+import { updateTag } from 'next/cache';
 
 export async function createPost(formData: FormData) {
   await db.insert(posts).values({
@@ -265,7 +279,7 @@ export async function createPost(formData: FormData) {
     title: formData.get('title') as string,
     body: formData.get('body') as string,
   });
-  revalidateTag('posts');
+  updateTag('posts');
 }
 ```
 
@@ -303,9 +317,10 @@ The `anthropic-skills:neon-postgres` skill is also active — load it for Neon-s
 - You need offline-first / sync → use PowerSync, Yjs, or Replicache + Postgres backend
 - You're on Cloudflare D1 / Turso → Drizzle still works (just swap driver), but skip Neon entirely
 
-## Sources
+## Sources (read 2026-11-14)
 
-- [Drizzle ORM docs](https://orm.drizzle.team/)
+- [Drizzle ORM docs](https://orm.drizzle.team/) · [indexes and constraints](https://orm.drizzle.team/docs/indexes-constraints) · [v1 upgrade guide](https://orm.drizzle.team/docs/upgrade-v1)
 - [Drizzle Neon tutorial](https://orm.drizzle.team/docs/tutorials/drizzle-nextjs-neon)
 - [Neon serverless driver](https://neon.com/docs/serverless/serverless-driver)
-- [`drizzle-orm` on npm](https://www.npmjs.com/package/drizzle-orm)
+- [Next.js `updateTag`](https://nextjs.org/docs/app/api-reference/functions/updateTag) · [`revalidateTag`](https://nextjs.org/docs/app/api-reference/functions/revalidateTag)
+- `npm view drizzle-orm dist-tags` · `npm view @neondatabase/serverless version`

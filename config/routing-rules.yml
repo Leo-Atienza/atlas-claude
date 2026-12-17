@@ -4,7 +4,7 @@
 # DO NOT HAND-EDIT. Edit the JSON block in commands/remember.md instead,
 # then run: node ~/.claude/scripts/sync-routing.js
 #
-# Read by /remember and the context-router skill. Each rule has a `match`
+# Read by /remember (commands/remember.md). Each rule has a `match`
 # (regex patterns or content-type keywords) and a `route` (target system +
 # suggested file/path). First match wins. Default route at the bottom.
 
@@ -125,8 +125,8 @@ rules:
     route:
       system: handoff
       writer: session-stop.sh
-      path: cache/session-hot/${cwd_slug}.md (L1) + handoffs/${cwd_slug}.md (L2)
-      reason: Session-scoped only. Decays via handoff prune (14d) and session-hot rewrite.
+      path: cache/session-hot/${cwd_slug}.notes.md (copied into the L1 hot cache by session-stop.sh)
+      reason: Session-scoped only. Decays via the 14d session-hot prune.
 
   - name: default
     match:

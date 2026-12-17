@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Bad deck fixture</title>
+<!-- Every slide breaks exactly the rules named in its data-expect. deck.test.mjs asserts them. -->
+<meta name="deck-density" content="speaker">
+<link rel="stylesheet" href="../assets/runtime.css">
+<style>
+.slide { background: #fff; color: #111; font: 36px/1.3 "Segoe UI", sans-serif; padding: 120px; }
+.card { position: absolute; left: 120px; top: 300px; width: 600px; height: 160px; background: #eee; padding: 20px; }
+.low { color: #d4d4d4; }
+.clip { width: 500px; height: 60px; overflow: hidden; }
+.deco::before { content: ""; position: absolute; left: 0; top: 0; width: 20px; height: 100%; background: #f00; }
+</style>
+</head>
+<body>
+<script type="application/json" id="deck-claims">[{ "claim": "12%", "source": "fixture" }]</script>
+<main class="deck">
+  <section class="slide" data-slide-id="overflow" data-expect="TEXT_ESCAPES_BOX OFF_SLIDE">
+    <div class="card"><p>This card has a fixed height and far too much text in it, so the words run out of the bottom of the grey box and keep going.</p></div>
+    <p style="position:absolute; left:120px; top:1050px">Below the fold</p>
+    <aside class="notes">n</aside>
+  </section>
+  <section class="slide" data-slide-id="overlap" data-expect="TEXT_OVERLAP FONT_TOO_SMALL">
+    <h2 style="position:absolute; left:120px; top:200px; margin:0">First heading here</h2>
+    <h2 style="position:absolute; left:160px; top:215px; margin:0">Second heading</h2>
+    <p style="position:absolute; left:120px; top:600px; font-size:14px">tiny print</p>
+    <aside class="notes">n</aside>
+  </section>
+  <section class="slide" data-slide-id="contrast" data-expect="LOW_CONTRAST">
+    <p class="low">Pale grey words on white paper</p>
+    <aside class="notes">n</aside>
+  </section>
+  <section class="slide" data-slide-id="claims" data-expect="UNSOURCED_FIGURE UNSOURCED_CHART PLACEHOLDER">
+    <p>Growth hit 73% and churn fell 12%. Lorem ipsum.</p>
+    <figure class="chart" style="width:800px;height:400px" data-chart='{"type":"bar","labels":["A","B"],"series":[{"name":"s","values":[1,2]}]}'></figure>
+    <aside class="notes">n</aside>
+  </section>
+  <section class="slide" data-slide-id="clip" data-expect="CLIPPED PSEUDO_DECOR BROKEN_IMAGE">
+    <div class="clip"><p>One line fits, but this second line and the third line are cut off by the box.</p></div>
+    <div class="deco" style="position:relative; height:80px"></div>
+    <img src="missing.png" alt="x" style="width:200px;height:100px">
+    <aside class="notes">n</aside>
+  </section>
+  <section class="slide" data-slide-id="dup" data-layout="same" data-expect="NO_NOTES"><p>One</p></section>
+  <section class="slide" data-slide-id="dup" data-layout="same" data-expect="DUPLICATE_ID"><p>Two</p><aside class="notes">n</aside></section>
+  <section class="slide" data-slide-id="third" data-layout="same" data-expect="LAYOUT_REPEAT"><p>Three</p><aside class="notes">n</aside></section>
+</main>
+<script src="../assets/runtime.js"></script>
+</body>
+</html>

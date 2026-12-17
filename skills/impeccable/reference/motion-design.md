@@ -141,7 +141,7 @@ Concrete settings per component, consistent with the duration and easing tables 
 
 ScrollTrigger-class scroll choreography earns its place on storytelling surfaces—marketing pages, landing pages, product narratives—where scroll *is* the timeline. **Never on dashboards or product UI**: people working in a tool re-scroll the same screen dozens of times a day, which fails the frequency gate above.
 
-Implementation lives in the gsap-advanced skill (SK-044). The full Apple-tier playbook — sticky-scene choreography, canvas image-sequence scrubbing, scroll-linked video, CSS scroll-driven animations, the Lenis + ScrollTrigger stack — is in [scroll-storytelling.md](scroll-storytelling.md).
+Implementation lives in the gsap skill (SK-042, `reference/scrolltrigger-and-react.md`). The full Apple-tier playbook — sticky-scene choreography, canvas image-sequence scrubbing, scroll-linked video, CSS scroll-driven animations, the Lenis + ScrollTrigger stack — is in [scroll-storytelling.md](scroll-storytelling.md).
 
 Constraints restated: transform/opacity only, and a `prefers-reduced-motion` fallback is mandatory.
 
@@ -170,5 +170,17 @@ Rules:
 - Implementation recipes live in [animation-recipes.md](animation-recipes.md).
 
 ---
+
+## The MOTION dial — declared before any motion code (2026-09)
+
+The liveliness dials in [build-ledger.md](build-ledger.md) § 4 put a checkable level on motion. Declare it in the Design Read, write it into the stamp, and hold it from the first section to the last — a claimed M3 page that does not visibly move fails `verify-browsers` (scroll delta ≈ 0), and a claimed M1 page that reveals every section is lying about itself.
+
+| Dial | What the page does | Ladder rung (KNOWLEDGE-010) |
+|---|---|---|
+| **M1 · calm** | interactive states only — hover, press, focus; content is present on load | CSS transitions (`--motion-scale` × the duration ladder above) |
+| **M2 · balanced** | one orchestrated entrance + scroll-reveal on rare surfaces; transitions everywhere else | the CSS keyframe catalog (gsap skill SK-042, `reference/css-keyframes.md`) · `IntersectionObserver` · `@starting-style` · Motion (same skill, `reference/motion.md`) for React interactions |
+| **M3 · bold** | choreography — pinning, parallax, scroll-linked scenes, frame scrubbing | GSAP ScrollTrigger + Lenis (SK-042, `reference/lenis.md`), [scroll-storytelling.md](scroll-storytelling.md) |
+
+The frequency gate above still vetoes inside every level (100+ ×/day = nothing), the LCP candidate never animates at any level (AR-73), and `prefers-reduced-motion` collapses M2/M3 to a ≤ 150 ms crossfade. The dial says *how much*; the personality table below says *how*.
 
 **Avoid**: Animating everything (animation fatigue is real). Using >500ms for UI feedback. Ignoring `prefers-reduced-motion`. Using animation to hide slow loading.

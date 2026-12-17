@@ -89,7 +89,7 @@ The same pattern pins a floating tab bar at the bottom — `bottom: 0` instead o
 - **Notch / Dynamic Island (top).** Covered by `insets.top`. The Dynamic Island is taller than a classic notch, so a hard-coded status-bar height will collide with it — always read `insets.top`, never assume 44 or 47.
 - **Home indicator (bottom, iOS).** The horizontal pill at the bottom of Face-ID iPhones. Bottom content (tab bars, sticky CTAs) must clear it via `insets.bottom`. A **tab bar sits 6–14dp above the home indicator** — add a margin on top of `insets.bottom`, don't let icons touch the pill.
 - **Gesture-nav bar (bottom, Android).** Android's gesture pill behaves like the home indicator; `insets.bottom` covers it. On legacy 3-button nav, `insets.bottom` is ~0 and that's correct.
-- **Android 15 edge-to-edge (mandatory).** Apps targeting SDK 35 (Android 15) draw edge-to-edge by default — the system bars become transparent and content extends under them. You **must** consume insets or your content sits under the status/nav bars. Expo SDK 52+ wires `react-native-safe-area-context` for this; honor the insets rather than fighting them, and prefer transparent system bars styled to match the screen.
+- **Edge-to-edge (mandatory, no opt-out).** Google Play requires new apps and updates to target API 36 (Android 16) since 2026-08-31, and at API 36 the edge-to-edge opt-out (`windowOptOutEdgeToEdgeEnforcement`) no longer works. Apps targeting SDK 35+ draw edge-to-edge by default — the system bars become transparent and content extends under them. You **must** consume insets or your content sits under the status/nav bars. Expo SDK 52+ wires `react-native-safe-area-context` for this; honor the insets rather than fighting them, and prefer transparent system bars styled to match the screen.
 
 The throughline: read every inset from the hook. Hard-coded device dimensions break on the next form factor.
 
@@ -133,7 +133,7 @@ const cols = width < 380 ? 1 : width < 700 ? 2 : width < 1024 ? 3 : 4;
 - **Large phone (380–700dp):** the baseline — two-column bento grids work here.
 - **Tablet (700–1024dp):** don't full-width a 700dp text column (unreadable line length); cap content width and center it, or move to a master-detail split.
 - **Foldable / large tablet (≥1024dp):** master-detail, multi-column. Foldables also change dimensions mid-session at the fold — `useWindowDimensions()` re-renders on the change; a cached `Dimensions.get()` value strands the layout.
-- **Orientation:** decide deliberately — lock portrait in `app.json` if landscape adds nothing, or genuinely re-flow (a media/reading app earns landscape). Don't ship a portrait layout stretched sideways.
+- **Orientation:** decide deliberately — lock portrait in `app.json` if landscape adds nothing, or genuinely re-flow (a media/reading app earns landscape). Don't ship a portrait layout stretched sideways. **Test the decision, don't just make it:** `mcp__mobile__mobile_set_orientation` rotates the device and `mobile_get_orientation` confirms it, so re-screenshot after rotating — if you locked portrait, verify the lock actually holds; if you re-flowed, verify the re-flow is a layout and not a stretch. Locked-portrait is the one case where "it looks wrong sideways" is a pass rather than a bug, and only a rotation tells you which case you are in.
 
 ---
 
@@ -147,4 +147,4 @@ const cols = width < 380 ? 1 : width < 700 ? 2 : width < 1024 ? 3 : 4;
 - `KeyboardAvoidingView` (`padding` iOS / `height` Android) + `adjustResize` manifest (#14); test on a small phone.
 - Adapt small → large phone → tablet → foldable with `useWindowDimensions()`; handle orientation deliberately.
 
-Walk the full review with the SK-126 [CHECKLIST.md](../../mobile-app-design/CHECKLIST.md) — item 21 (safe areas respected; bottom content clears the home indicator) is this page's source. Reference it; do not duplicate it.
+Walk the full review with [review-checklist.md](review-checklist.md) — item 21 (safe areas respected; bottom content clears the home indicator) is this page's source. Reference it; do not duplicate it.

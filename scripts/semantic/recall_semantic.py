@@ -9,7 +9,7 @@ Everything runs on-device: no cloud, no API keys, notes never leave the machine.
     python recall_semantic.py search "q" -k 15 --json
 
 Design:
-  * Embeddings come from Ollama (qwen3-embedding:0.6b, 1024-dim), batched.
+  * Embeddings come from Ollama (embeddinggemma:300m, 768-dim), batched.
   * A float embedding cache keyed by (path, mtime, size) makes re-indexing fast:
     only changed/new notes are re-embedded.
   * The served artifact is the *compressed* TurboQuant index (16x smaller than
@@ -32,14 +32,20 @@ import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from turboquant import TurboQuantIndex  # noqa: E402
 
-VAULT = Path(r"<your-vault-path>/wiki")
+VAULT = Path.home() / "Documents" / "Wiki" / "wiki"
 DATA = Path(__file__).resolve().parent.parent.parent / "cache" / "semantic"
 CACHE_FILE = DATA / "embcache.npz"
 INDEX_FILE = DATA / "index.npz"
 
 OLLAMA_URL = "http://localhost:11434/api/embed"
-EMBED_MODEL = "qwen3-embedding:0.6b"
-EMBED_DIM = 1024
+# Same model as the fast tier (scripts/recall-embed-index.js): it won the canary eval over
+# qwen3-embedding (94% vs 88%), and one model for both tiers means no 3.4 GB cold load per
+# deep search (14.0 s -> measured below 2 s warm, 2026-11-13, audit #9).
+EMBED_MODEL = "embeddinggemma:300m"
+EMBED_DIM = 768
+# graph/ holds one stub per graphify node (6,155 of 7,362 notes, frontmatter only) and filled most
+# result lists; the fast tier already embeds the node labels. TRASH/ is deleted content.
+SKIP_DIRS = {"graph", "graphify-out", "TRASH"}
 MAX_CHARS = 2000        # per-note text fed to the embedder
 BATCH = 64
 BIT_WIDTH = 4
@@ -82,7 +88,8 @@ def scan_vault(vault: Path, limit: int | None = None):
 
     `key` is a cheap change-detector: "<mtime_ns>:<size>".
     """
-    files = sorted(vault.rglob("*.md"))
+    files = sorted(f for f in vault.rglob("*.md")
+                   if f.relative_to(vault).parts[0] not in SKIP_DIRS)
     if limit:
         files = files[:limit]
     for f in files:
@@ -107,8 +114,9 @@ def build(vault: Path, bits: int, limit: int | None) -> None:
     cache: dict[str, tuple[str, np.ndarray]] = {}
     if CACHE_FILE.exists():
         z = np.load(CACHE_FILE, allow_pickle=True)
-        for p, k, v in zip(z["paths"], z["keys"], z["vecs"]):
-            cache[str(p)] = (str(k), v)
+        if z["vecs"].shape[1] == EMBED_DIM:  # a cache from another model is not reusable
+            for p, k, v in zip(z["paths"], z["keys"], z["vecs"]):
+                cache[str(p)] = (str(k), v)
 
     notes = list(scan_vault(vault, limit))
     if not notes:
@@ -117,7 +125,8 @@ def build(vault: Path, bits: int, limit: int | None) -> None:
     paths = [rel for rel, _, _ in notes]
     reuse = [i for i, (rel, key, _) in enumerate(notes)
              if rel in cache and cache[rel][0] == key]
-    fresh = [i for i in range(len(notes)) if i not in set(reuse)]
+    reused = set(reuse)
+    fresh = [i for i in range(len(notes)) if i not in reused]
     print(f"{len(notes)} notes | {len(reuse)} cached, {len(fresh)} to embed")
 
     vecs = np.empty((len(notes), EMBED_DIM), dtype=np.float32)

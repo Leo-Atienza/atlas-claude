@@ -1,6 +1,6 @@
 ---
 name: reflect
-description: "Progressive Learning — capture ALL session knowledge into the book-structured memory system. MANDATORY at end of every session."
+description: "Deep learning capture: mine the whole session for patterns, solutions, errors and preferences and write them to the vault engineering/personal files with IDs. /done runs the quick version; run this for a long or lesson-heavy session."
 allowed-tools:
   - Read
   - Write
@@ -19,14 +19,14 @@ This is the evolution mechanism. You are always growing.
 </objective>
 
 <constants>
-KNOWLEDGE_DIR   = <your-vault-path>/wiki/engineering/_index.md
+KNOWLEDGE_DIR   = ~/Documents/Wiki/wiki/engineering/_index.md
 KNOWLEDGE_PAGES:
-  patterns    = <your-vault-path>/wiki/engineering/patterns.md     (G-PAT)
-  solutions   = <your-vault-path>/wiki/engineering/solutions.md    (G-SOL)
-  errors      = <your-vault-path>/wiki/engineering/errors.md       (G-ERR)
-  preferences = <your-vault-path>/wiki/engineering/preferences.md  (G-PREF)
-  failures    = <your-vault-path>/wiki/engineering/failures.md     (G-FAIL)
-GLOBAL_PERSONAL = <your-vault-path>/wiki/personal/
+  patterns    = ~/Documents/Wiki/wiki/engineering/patterns.md     (G-PAT)
+  solutions   = ~/Documents/Wiki/wiki/engineering/solutions.md    (G-SOL)
+  errors      = ~/Documents/Wiki/wiki/engineering/errors.md       (G-ERR)
+  preferences = ~/Documents/Wiki/wiki/engineering/preferences.md  (G-PREF)
+  failures    = ~/Documents/Wiki/wiki/engineering/failures.md     (G-FAIL)
+GLOBAL_PERSONAL = ~/Documents/Wiki/wiki/personal/
 
 LOCAL_MEMORY = <cwd>/.claude/memory  (per-project Progressive Learning; only if not already in ~/.claude)
 </constants>
@@ -61,7 +61,7 @@ Capture a usage profile for this session to build a heat map over time:
 ```
 ### Usage Profile
 - **Commands invoked**: {list of slash commands used, e.g., /gsd:quick, /reflect}
-- **Skills loaded**: {list of SKILL.md files read, e.g., frontend-design, typescript-guru}
+- **Skills loaded**: {list of SKILL.md files read, e.g., impeccable, typescript-guru}
 - **MCP tools used**: {list of MCP servers called, e.g., Context7, GitHub, Preview, Memory Graph}
 - **Plugins active**: {plugins that contributed, e.g., commit-commands, code-review}
 - **Agents spawned**: {count and types, e.g., 3x Explore, 1x Plan}
@@ -70,7 +70,7 @@ Capture a usage profile for this session to build a heat map over time:
 - **Delegation self-check** (v9 B8): {which sub-tasks this session SHOULD have gone to `local_llm_agent` but didn't? — file/grep summaries, classification, extraction, boilerplate, bounded single-doc Q&A. If any, note them so the delegation reflex sharpens; the `/observe` §7 Delegation panel shows the running rate.}
 ```
 
-This profile gets written to the session entry (Phase 5). After 10+ sessions, patterns emerge showing which tools provide real value.
+This profile goes into the report (Phase 7). After 10+ sessions, patterns emerge showing which tools provide real value.
 
 ## Phase 2 — Read Existing Knowledge
 
@@ -87,9 +87,9 @@ Glob: <cwd>/.claude/memory/INDEX.md
 
 ## Phase 3 — Duplicate & Conflict Detection
 
-For EACH new learning, scan existing entries in the relevant vault engineering file (`<your-vault-path>/wiki/engineering/<type>.md`):
+For EACH new learning, scan existing entries in the relevant vault engineering file (`~/Documents/Wiki/wiki/engineering/<type>.md`):
 
-1. **Scan by name and tags** — look for entries about the same topic via `grep "^## KNOWLEDGE-" <your-vault-path>/wiki/engineering/<type>.md`
+1. **Scan by name and tags** — look for entries about the same topic via `grep "^## KNOWLEDGE-" ~/Documents/Wiki/wiki/engineering/<type>.md`
 2. **If duplicate found**: Update the EXISTING H2 entry inline instead of creating a new one. Bump the `**Date**` line.
 3. **If contradiction found**: Update the existing entry with the corrected information. Add a note: `**Updated {date}**: {what changed and why}`. Flag the update in the session report.
 4. **If no conflict** — proceed to write
@@ -102,7 +102,7 @@ Before writing new entries, apply evolution mechanics to EXISTING knowledge:
 
 Check if any existing entries were **reused or confirmed** this session:
 - If an existing pattern/solution was applied and worked → note confirmation in the Knowledge Page entry
-- After 3+ confirmations across sessions, add `**Maturity**: proven` to the entry
+- After 3+ confirmations across sessions, add `**Maturity**: proven` to the entry — only when the entry also names a check that passed and an approach that was ruled out (v10.22, the same gate as self-evolve step 0); otherwise leave it unproven and add the missing piece first
 - Proven patterns get priority in future routing decisions
 
 ### b) Solution Refinement
@@ -120,7 +120,7 @@ If a previously captured mistake (G-ERR-xxx) was **almost repeated** but caught 
 
 If a LOCAL pattern (L-PAT-xxx) from a previous project proved useful in a different project:
 - Promote it to GLOBAL (G-) scope
-- Add entry to the relevant `<your-vault-path>/wiki/engineering/<type>.md`
+- Add entry to the relevant `~/Documents/Wiki/wiki/engineering/<type>.md`
 - Add `**Promoted from**: {original_L_ID} in {project}` to the entry
 
 ## Phase 4 — Generate IDs and Write Topic Files
@@ -129,17 +129,17 @@ For each NEW learning (not a duplicate, not a conflict):
 
 ### a. Get Next ID
 
-Allocate per the canonical protocol — `~/.claude/scripts/progressive-learning/KNOWLEDGE-WRITE.md` §1: the global numeric max across all 5 vault files, incremented by 1: `grep -h "^## KNOWLEDGE-" <your-vault-path>/wiki/engineering/*.md | sed -E 's/^## (KNOWLEDGE-[0-9]+).*/\1/' | sort -V | tail -1`.
+The writer allocates it — the global numeric max across all 5 vault files, incremented by 1 (`~/.claude/scripts/progressive-learning/KNOWLEDGE-WRITE.md` §1). Manual fallback only when node is unavailable: `grep -h "^## KNOWLEDGE-" ~/Documents/Wiki/wiki/engineering/*.md | sed -E 's/^## (KNOWLEDGE-[0-9]+).*/\1/' | sort -V | tail -1`.
 
 ### b. Append to vault engineering file
 
-Append entry to the relevant monolithic vault file (or local INDEX.md for L- entries):
+Write the body to a scratch file (Write tool) and append through the writer — it emits the H2, the metadata line and the `---` separator from the format below, then re-validates the vault: `node ~/.claude/scripts/knowledge-append.js --type <pattern|solution|error|preference|failure> --title "<name>" --tags "#a #b" --related "KNOWLEDGE-NNN" --body-file <path>`. Never hand-append with a heredoc (KNOWLEDGE-270/271 landed without the metadata line that way, [10.15.3]). Local `INDEX.md` L- entries stay hand-written. An error, failure or solution with a recognisable error string or command also gets a `**Trigger**:` line in its body (KNOWLEDGE-WRITE.md §3b), so the hooks serve it at the point of use and count each repeat. The writer picks the file:
 
-- G-PAT → <your-vault-path>/wiki/engineering/patterns.md
-- G-SOL → <your-vault-path>/wiki/engineering/solutions.md
-- G-ERR → <your-vault-path>/wiki/engineering/errors.md
-- G-PREF → <your-vault-path>/wiki/engineering/preferences.md
-- G-FAIL → <your-vault-path>/wiki/engineering/failures.md
+- G-PAT → ~/Documents/Wiki/wiki/engineering/patterns.md
+- G-SOL → ~/Documents/Wiki/wiki/engineering/solutions.md
+- G-ERR → ~/Documents/Wiki/wiki/engineering/errors.md
+- G-PREF → ~/Documents/Wiki/wiki/engineering/preferences.md
+- G-FAIL → ~/Documents/Wiki/wiki/engineering/failures.md
 
 Entry format (canonical: `KNOWLEDGE-WRITE.md` §3 — header is `## KNOWLEDGE-NNN:`, category in the **Type** field):
 
@@ -161,41 +161,11 @@ For Preferences: describe the preference, how it was confirmed, how to apply it.
 
 ### c. Update engineering/_index.md (auto-maintained — usually no manual edit needed)
 
-The `<your-vault-path>/wiki/engineering/_index.md` is a folder-summary index regenerated by `scripts/wiki-hot-refresh.js` (session-start §6a) / the `wiki-manage` skill. Add manual notes only if you're publishing a notable cross-file synthesis. The new H2 entries inside each `<type>.md` are surfaced automatically. (`regen-index.py` was retired to `_archived/` in v8.0.0.)
-
-### d. Store in Memory Graph (if MCP available)
-
-If Memory Graph MCP tools are accessible:
-
-```
-create_entities([{
-  name: "{ID} — {Name}",
-  entityType: "learning-{category}",
-  observations: [
-    "Summary: {1-line summary}",
-    "Tags: {tags}",
-    "Category: {CAT}",
-    "Date: {YYYY-MM-DD}",
-    "Project: {project-name}",
-    "Maturity: emerging"
-  ]
-}])
-```
-
-Create relations to related entries:
-```
-create_relations([{
-  from: "{new_ID} — {Name}",
-  relationType: "related_to",
-  to: "{existing_ID} — {Name}"
-}])
-```
-
-If Memory Graph is NOT available, skip silently — file-based system is the primary store.
+The `~/Documents/Wiki/wiki/engineering/_index.md` is a folder-summary index regenerated by `scripts/wiki-hot-refresh.js` (session-start §6a) / the `wiki-manage` skill. Add manual notes only if you're publishing a notable cross-file synthesis. The new H2 entries inside each `<type>.md` are surfaced automatically. (`regen-index.py` was retired to `_archived/` in v8.0.0.)
 
 ## Phase 5 — Session Summary (internal)
 
-No session files are written — knowledge lives in the vault engineering files at `<your-vault-path>/wiki/engineering/<type>.md`. This phase prepares the report shown in Phase 9.
+No session files are written — knowledge lives in the vault engineering files at `~/Documents/Wiki/wiki/engineering/<type>.md`. This phase prepares the report shown in Phase 7.
 
 Gather:
 - **Summary**: 2-3 sentence session summary
@@ -204,7 +174,7 @@ Gather:
 - **Learnings Captured**: list of IDs added/updated this session
 - **Evolution Activity**: confirmations, refinements, promotions
 
-## Phase 7 — Local Project Memory
+## Phase 6 — Local Project Memory
 
 If the current working directory is NOT `~/.claude` and is a real project:
 
@@ -214,15 +184,7 @@ If the current working directory is NOT `~/.claude` and is a real project:
 4. **Write GLOBAL learnings** (G- prefix) to the global memory
 5. **Cross-reference**: In local INDEX.md, note any related global entries
 
-## Phase 8 — Clear Flags
-
-```bash
-# mv-to-trash, not rm — the rm command is hard-blocked by the safety hook (v8.14 fix)
-mv ~/.claude/.pending-reflection /c/tmp/trash/.pending-reflection-$(date +%s) 2>/dev/null || true
-mv ~/.claude/.reflect-trigger /c/tmp/trash/.reflect-trigger-$(date +%s) 2>/dev/null || true
-```
-
-## Phase 9 — Report to User
+## Phase 7 — Report to User
 
 Show a concise summary:
 

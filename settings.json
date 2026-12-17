@@ -1,131 +1,54 @@
 {
   "env": {
-    "CLAUDE_CODE_EXPERIMENTAL_AGENT_TEAMS": "1",
     "ENABLE_TOOL_SEARCH": "auto",
     "ATLAS_HOOK_PROFILE": "standard",
-    "ATLAS_DISABLED_HOOKS": "local-llm-pre-reader",
-    "PYTHONUTF8": "1"
+    "ATLAS_DISABLED_HOOKS": "intent-classifier",
+    "ATLAS_ENABLED_HOOKS": "",
+    "PYTHONUTF8": "1",
+    "MCP_TIMEOUT": "120000"
+  },
+  "attribution": {
+    "commit": "",
+    "pr": "",
+    "sessionUrl": false
   },
   "permissions": {
     "allow": [
       "Read",
       "Glob",
       "Grep",
-      "TodoWrite",
       "ToolSearch",
       "AskUserQuestion",
       "EnterPlanMode",
       "ExitPlanMode",
       "Agent",
       "Skill",
-      "NotebookRead",
       "NotebookEdit",
       "WebSearch",
       "WebFetch",
-      "SendMessage",
-      "TaskOutput",
-      "RemoteTrigger",
       "CronList",
       "ListMcpResourcesTool",
-      "ReadMcpResourceTool",
-      "mcp__MCP_DOCKER__browser_click",
-      "mcp__MCP_DOCKER__browser_take_screenshot"
+      "ReadMcpResourceTool"
     ],
-    "deny": []
+    "deny": [
+      "Read(~/.ssh/**)",
+      "Read(//**/*.ppk)",
+      "Read(//**/*.pem)",
+      "Read(//**/*.ovpn)",
+      "Read(//**/*.kdbx)"
+    ]
   },
-  "model": "claude-fable-5",
+  "skillListingMaxDescChars": 200,
+  "skillListingBudgetFraction": 0.015,
   "hooks": {
-    "Notification": [
-      {
-        "matcher": ".*",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "~/.claude/bin/claudio || true",
-            "async": true
-          }
-        ]
-      }
-    ],
     "PostToolUse": [
       {
-        "matcher": "Write|Edit|MultiEdit",
+        "matcher": "^(Read|Glob|Grep|Write|Edit|MultiEdit|Bash|PowerShell|Agent|WebFetch)$|^mcp__.*([Ff]etch|[Ss]crape|[Bb]rowser|[Cc]omputer|[Cc]hrome)|^mcp__(vercel|MCP_DOCKER|aws-mcp|local-agent|obsidian|stitch|lighthouse|tauri-mcp|mobile|code-review-graph)__",
         "hooks": [
           {
             "type": "command",
-            "command": "(test -f pubspec.yaml && dart format . 2>/dev/null) || (test -f package.json && (bun run format 2>/dev/null || npm run format 2>/dev/null)) || (test -f pyproject.toml && (uvx ruff format . 2>/dev/null || ruff format . 2>/dev/null)) || (test -f Cargo.toml && cargo fmt 2>/dev/null) || true",
-            "timeout": 30
-          }
-        ]
-      },
-      {
-        "matcher": "Write|Edit|MultiEdit",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node ~/.claude/hooks/tsc-check.js",
+            "command": "node ~/.claude/hooks/post-tool-router.js",
             "timeout": 15
-          }
-        ]
-      },
-      {
-        "matcher": "Write|Edit|MultiEdit",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "test -f pubspec.yaml && command -v flutter >/dev/null 2>&1 && flutter analyze --no-fatal-infos --no-fatal-warnings 2>&1 | tail -10 || true",
-            "timeout": 30
-          }
-        ]
-      },
-      {
-        "matcher": "Read|Glob|Grep|Write|Edit|MultiEdit|Bash|Agent|mcp__.*",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node ~/.claude/hooks/post-tool-monitor.js",
-            "timeout": 5
-          }
-        ]
-      },
-      {
-        "matcher": "Write|Edit|MultiEdit",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "[ -f .code-review-graph/graph.db ] && (uvx code-review-graph update >/dev/null 2>&1 &) || true",
-            "timeout": 3,
-            "async": true
-          }
-        ]
-      },
-      {
-        "matcher": "Bash",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node ~/.claude/hooks/session-reminders.js --reminder=build-ship-verify",
-            "timeout": 3
-          }
-        ]
-      },
-      {
-        "matcher": "Edit|MultiEdit",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node ~/.claude/hooks/deletion-guard.js",
-            "timeout": 5
-          }
-        ]
-      },
-      {
-        "matcher": "Write|Edit|MultiEdit",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node ~/.claude/hooks/session-reminders.js --reminder=doctrine-changelog",
-            "timeout": 3
           }
         ]
       }
@@ -179,74 +102,22 @@
     ],
     "PreToolUse": [
       {
-        "matcher": "Skill",
+        "matcher": "^mcp__terminal__run_in_terminal$",
         "hooks": [
           {
             "type": "command",
-            "command": "node ~/.claude/hooks/skill-usage-log.js",
-            "timeout": 3,
-            "async": true
-          }
-        ]
-      },
-      {
-        "matcher": "Write|Edit|MultiEdit|Bash|Agent",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node ~/.claude/hooks/context-guard.js",
-            "timeout": 3
-          }
-        ]
-      },
-      {
-        "matcher": "Bash",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "CLAUDE_PLUGIN_ROOT=$HOME/.claude/hooks/cctools-safety-hooks python3 ~/.claude/hooks/cctools-safety-hooks/bash_hook.py",
+            "command": "node ~/.claude/hooks/code-mode-autoapprove.js",
             "timeout": 5
           }
         ]
       },
       {
-        "matcher": "Bash",
+        "matcher": "^(Read|Grep|Write|Edit|MultiEdit|NotebookEdit|Bash|PowerShell|Agent|Skill)$|^mcp__.*([Ff]irecrawl|run_sql)|^mcp__.*__read_doc$",
         "hooks": [
           {
             "type": "command",
-            "command": "node ~/.claude/hooks/pre-commit-gate.js",
-            "if": "Bash(git commit*)",
-            "timeout": 5
-          }
-        ]
-      },
-      {
-        "matcher": "Write|Edit",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "CLAUDE_PLUGIN_ROOT=$HOME/.claude/hooks/cctools-safety-hooks python3 ~/.claude/hooks/cctools-safety-hooks/file_length_limit_hook.py",
-            "timeout": 5
-          }
-        ]
-      },
-      {
-        "matcher": "Read",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "CLAUDE_PLUGIN_ROOT=$HOME/.claude/hooks/cctools-safety-hooks python3 ~/.claude/hooks/cctools-safety-hooks/read_env_protection_hook.py",
-            "timeout": 5
-          }
-        ]
-      },
-      {
-        "matcher": "Read",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node ~/.claude/hooks/path-validator.js",
-            "timeout": 5
+            "command": "node ~/.claude/hooks/pre-tool-router.js",
+            "timeout": 10
           }
         ]
       },
@@ -269,16 +140,6 @@
             "timeout": 2
           }
         ]
-      },
-      {
-        "matcher": "Write|Edit|MultiEdit",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node ~/.claude/hooks/session-reminders.js --reminder=ui-edit-design-check",
-            "timeout": 3
-          }
-        ]
       }
     ],
     "PreCompact": [
@@ -287,6 +148,15 @@
           {
             "type": "command",
             "command": "bash ~/.claude/scripts/progressive-learning/precompact-reflect.sh"
+          }
+        ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ~/.claude/hooks/compact-checkpoint.js save",
+            "timeout": 10
           }
         ]
       }
@@ -304,43 +174,17 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node ~/.claude/hooks/archived-skill-offer.js",
-            "timeout": 5
+            "command": "node ~/.claude/hooks/session-start-router.js",
+            "timeout": 15
           }
         ]
       },
       {
+        "matcher": "compact",
         "hooks": [
           {
             "type": "command",
-            "command": "node ~/.claude/hooks/system-doctor-advisory.js",
-            "timeout": 5
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node ~/.claude/hooks/system-detect.js",
-            "timeout": 5
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node ~/.claude/scripts/ensure-frontend-mcp.js",
-            "timeout": 5
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node ~/.claude/hooks/web-project-context.js",
+            "command": "node ~/.claude/hooks/compact-checkpoint.js restore",
             "timeout": 5
           }
         ]
@@ -359,18 +203,19 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node ~/.claude/hooks/wiki-session-log.js",
-            "timeout": 5
+            "command": "node ~/.claude/hooks/stop-router.js",
+            "timeout": 30
           }
         ]
-      },
+      }
+    ],
+    "StopFailure": [
       {
         "hooks": [
           {
             "type": "command",
-            "command": "python3 ~/.claude/hooks/session-transcript-log.py",
-            "timeout": 30,
-            "async": true
+            "command": "node ~/.claude/hooks/harness-event-log.js",
+            "timeout": 5
           }
         ]
       }
@@ -380,8 +225,8 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node ~/.claude/hooks/session-handoff.js",
-            "timeout": 30
+            "command": "node ~/.claude/scripts/session-end.js",
+            "timeout": 90
           }
         ]
       }
@@ -391,43 +236,30 @@
         "hooks": [
           {
             "type": "command",
-            "command": "CLAUDE_PLUGIN_ROOT=$HOME/.claude/hooks/cctools-safety-hooks python3 ~/.claude/hooks/cctools-safety-hooks/allow_git_hook.py",
+            "command": "node ~/.claude/hooks/prompt-router.js",
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "ConfigChange": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node ~/.claude/hooks/harness-event-log.js",
             "timeout": 5
           }
         ]
-      },
+      }
+    ],
+    "InstructionsLoaded": [
       {
+        "matcher": "path_glob_match",
         "hooks": [
           {
             "type": "command",
-            "command": "node ~/.claude/hooks/skill-usage-log.js",
-            "timeout": 3
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node ~/.claude/hooks/open-ended-scope-guard.js",
-            "timeout": 3
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node ~/.claude/hooks/verify-before-answer.js",
-            "timeout": 5
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "node ~/.claude/hooks/web-intent-router.js",
+            "command": "node ~/.claude/hooks/harness-event-log.js",
             "timeout": 5
           }
         ]
@@ -437,27 +269,5 @@
   "statusLine": {
     "type": "command",
     "command": "node ~/.claude/hooks/statusline.js"
-  },
-  "enabledPlugins": {
-    "agent-sdk-dev@claude-plugins-official": false,
-    "asana@claude-plugins-official": false,
-    "claude-code-setup@claude-plugins-official": true,
-    "claude-md-management@claude-plugins-official": true,
-    "code-review@claude-plugins-official": true,
-    "code-simplifier@claude-plugins-official": false,
-    "coderabbit@claude-plugins-official": false,
-    "commit-commands@claude-plugins-official": true,
-    "feature-dev@claude-plugins-official": false,
-    "figma@claude-plugins-official": false,
-    "firebase@claude-plugins-official": false,
-    "github@claude-plugins-official": true,
-    "kotlin-lsp@claude-plugins-official": false,
-    "ralph-loop@claude-plugins-official": false,
-    "scheduled-tasks@claude-plugins-official": true
-  },
-  "syntaxHighlightingDisabled": true,
-  "skipWorkflowUsageWarning": true,
-  "theme": "dark",
-  "defaultMode": "default",
-  "tui": "fullscreen"
+  }
 }

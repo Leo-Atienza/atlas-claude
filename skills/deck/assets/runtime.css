@@ -1,0 +1,37 @@
+/* deck runtime v1: one fixed 1920x1080 stage, letterboxed by a single scale
+   transform (never reflows). Print = one slide per page, vector text. */
+html, body { margin: 0; height: 100%; overflow: hidden; background: var(--deck-letterbox, #0d0d0d); }
+.deck { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; transform-origin: 0 0; }
+.slide {
+  position: absolute; inset: 0; width: 1920px; height: 1080px; overflow: hidden; box-sizing: border-box;
+  visibility: hidden; opacity: 0; pointer-events: none; transition: opacity .3s ease;
+}
+.slide.is-active { visibility: visible; opacity: 1; pointer-events: auto; }
+.slide > .notes, #deck-claims { display: none; }
+/* Builds run only on the open slide: a hidden slide's animations would otherwise play at
+   page load and finish unseen. Removing `none` on open restarts them, so they replay each visit. */
+.slide:not(.is-active), .slide:not(.is-active) *, .slide:not(.is-active) *::before, .slide:not(.is-active) *::after { animation: none !important; }
+.deck-static .slide, .deck-static .slide * { transition: none !important; animation: none !important; }
+.deck-blank .deck { visibility: hidden; }
+@media (prefers-reduced-motion: reduce) { .slide, .slide * { transition: none !important; animation: none !important; } }
+
+/* Presenter window: the current slide, then notes, next-slide title and a clock. */
+.deck-presenter { display: none; }
+.is-presenter .deck-presenter {
+  display: grid; position: fixed; inset: auto 0 0 0; height: 38vh; grid-template-columns: 1fr auto;
+  gap: 24px; padding: 20px 28px; box-sizing: border-box; background: #161616; color: #eee;
+  font: 20px/1.45 system-ui, sans-serif;
+}
+.deck-presenter .p-notes { overflow: auto; white-space: pre-wrap; font-size: 24px; }
+.deck-presenter .p-meta { text-align: right; min-width: 260px; }
+.deck-presenter .p-clock { font-size: 48px; font-variant-numeric: tabular-nums; }
+.deck-presenter .p-next { opacity: .7; margin-top: 12px; }
+
+@page { size: 1920px 1080px; margin: 0; }
+@media print {
+  html, body { height: auto; overflow: visible; background: none; }
+  .deck { position: static; transform: none !important; width: 1920px; height: auto; }
+  .slide { position: relative; visibility: visible; opacity: 1; break-after: page; }
+  .slide:last-of-type { break-after: auto; }
+  .deck-presenter { display: none !important; }
+}

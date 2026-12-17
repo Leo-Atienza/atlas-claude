@@ -15,7 +15,8 @@
  * Usage:
  *   node web-preflight.mjs [--dir <path>] [--url <url>] [--public] [--strict] [--json]
  *     --dir     project root (default: cwd)
- *     --url     also run verify-browsers.mjs <url> ./_xb --a11y and fold in its verdict
+ *     --url     also run verify-browsers.mjs <url> ./_xb --a11y and fold in its verdict, plus
+ *               live crawl checks: og:image loads, a missing path is a real 404, no repeated sentence
  *     --public  public marketing/content site: robots + sitemap escalate WARN -> FAIL
  *     --strict  all warnings count as failures
  *     --json    machine-readable output only
@@ -108,16 +109,18 @@ const S = (id, d) => add(id, 'skip', d);
 (() => {
   if (!deps.next) return S('next-security-floor', pkg ? 'no `next` dependency' : 'no package.json');
   const m = /(\d+)\.(\d+)\.(\d+)/.exec(String(deps.next));
-  if (!m) return I('next-security-floor', `next pinned as "${deps.next}" (unresolvable here — verify installed version ≥ 16.2.6)`);
+  if (!m) return I('next-security-floor', `next pinned as "${deps.next}" (unresolvable here — verify installed version ≥ 16.4.5)`);
   const v = [+m[1], +m[2], +m[3]];
   const ge = (a, b) => a[0] !== b[0] ? a[0] > b[0] : a[1] !== b[1] ? a[1] > b[1] : a[2] >= b[2];
-  if (v[0] >= 17 || (v[0] === 16 && ge(v, [16, 2, 6])) || (v[0] === 15 && ge(v, [15, 5, 18]))) return P('next-security-floor', `next ${m[0]} ≥ floor (16.2.6 / 15.5.18)`);
-  F('next-security-floor', `next ${m[0]} is BELOW the May-2026 security floor (13 unpatched advisories)`, 'run the next-upgrade skill BEFORE anything else');
+  // Floor read 2026-11-14 from the Next.js advisory list (same numbers as the next-upgrade skill and
+  // systems/pins.json); next-upgrade re-reads the live list, so raise these when it reports a newer floor.
+  if (v[0] >= 17 || (v[0] === 16 && ge(v, [16, 4, 5])) || (v[0] === 15 && ge(v, [15, 5, 29]))) return P('next-security-floor', `next ${m[0]} ≥ floor (16.4.5 / 15.5.29)`);
+  F('next-security-floor', `next ${m[0]} is BELOW the security floor 16.4.5 / 15.5.29 (as of 2026-11-14: unpatched advisories, some critical RCE)`, 'run the next-upgrade skill BEFORE anything else');
 })();
 
 // 2–11: App Router completeness (skip cleanly on non-Next projects)
 if (!isNextApp) {
-  for (const id of ['metadata-export', 'html-lang', 'favicon', 'not-found-page', 'error-boundary', 'loading-ui', 'robots', 'sitemap', 'og-image']) {
+  for (const id of ['metadata-export', 'html-lang', 'favicon', 'not-found-page', 'error-boundary', 'loading-ui', 'robots', 'sitemap', 'og-image', 'manifest']) {
     S(id, deps.next ? 'no app/ directory (Pages Router or non-standard layout)' : 'not a Next.js App Router project');
   }
 } else {
@@ -160,6 +163,10 @@ if (!isNextApp) {
   if (appTop.some((n) => /^(opengraph-image|twitter-image)\./.test(n)) || grepFiles(codeFiles.filter((f) => /[\\/](layout|page)\.(tsx|jsx|js)$/.test(f)), /openGraph\s*:/, 1).length) {
     P('og-image', 'OG image / openGraph metadata present');
   } else W('og-image', 'no opengraph-image.* and no openGraph metadata', 'links shared to this site render bare — see seo-and-meta.md (1200×630, never a screenshot)');
+
+  const pubManifest = ['manifest.json', 'manifest.webmanifest', 'site.webmanifest'].some((n) => exists(join(DIR, 'public', n)));
+  if (appTop.some((n) => /^manifest\.(json|webmanifest|ts|js)$/.test(n)) || pubManifest || /\bmanifest\s*:/.test(layoutSrc)) P('manifest', 'web app manifest present');
+  else W('manifest', 'no web app manifest', 'add app/manifest.ts (name, short_name, 192 + 512 px icons incl. maskable, theme_color) so install prompts and Android home-screen icons look right');
 }
 
 // 12. font strategy
@@ -206,6 +213,42 @@ I('todo-markers', `${countInFiles(codeFiles, /\bTODO\b|\bFIXME\b|\bHACK\b/g)} TO
   else if (r.status === 2) S('browsers-a11y', 'verify-browsers setup missing (npm i -g playwright @axe-core/playwright; npx playwright install)');
   else F('browsers-a11y', 'verify-browsers reported failures — see ./_xb/summary.json', (r.stdout || '').trim().split('\n').slice(-1)[0] || '');
 })();
+
+// 19. crawl checks on the live page (v10.22, harvest finding 43; after jury's audit.mjs,
+// juliobsz/skills, MIT; re-implemented): the og:image really loads, a missing path is a
+// real 404 (not a 200 soft-404), and no sentence is repeated on the page.
+if (URL) {
+  const at = (p) => new globalThis.URL(p, URL); // `URL` above is the --url string
+  try {
+    const html = await (await fetch(URL)).text();
+    const tag = (html.match(/<meta[^>]+(?:property|name)=["']og:image["'][^>]*>/i) || [])[0];
+    const src = tag && (tag.match(/content=["']([^"']+)["']/i) || [])[1];
+    if (!src) W('og-image-live', 'the page has no og:image meta tag', 'links shared to this page render bare — seo-and-meta.md');
+    else {
+      const img = await fetch(at(src));
+      const type = img.headers.get('content-type') || 'no content-type';
+      if (img.ok && type.startsWith('image/')) P('og-image-live', `og:image loads (${type})`);
+      else F('og-image-live', `og:image ${src} → HTTP ${img.status}, ${type}`, 'the share card is broken: serve a real 1200×630 image at that URL');
+    }
+    const miss = await fetch(at(`/__preflight-missing-${Date.now()}`));
+    if (miss.status === 404 || miss.status === 410) P('real-404', `a missing path returns HTTP ${miss.status}`);
+    else (miss.status === 200 ? F : W)('real-404', `a missing path returns HTTP ${miss.status}`, 'a soft 404 gets the error page indexed: return a real 404 status (Next: notFound())');
+    // Block tags end a sentence too, so a heading never glues onto the paragraph after it.
+    const text = html.replace(/<(script|style|noscript|template)\b[\s\S]*?<\/\1>/gi, ' ')
+      .replace(/<\/?(h[1-6]|p|li|div|section|article|header|footer|main|nav|td|th|br|blockquote)\b[^>]*>/gi, '\n')
+      .replace(/<[^>]+>/g, ' ').replace(/&nbsp;|&#160;/g, ' ');
+    const seen = new Map();
+    for (const s of text.split(/\n|(?<=[.!?])\s+/)) {
+      const k = s.replace(/\s+/g, ' ').trim().toLowerCase();
+      if (k.split(' ').length >= 8) seen.set(k, (seen.get(k) || 0) + 1);
+    }
+    const dup = [...seen].filter(([, n]) => n > 1).map(([k]) => k);
+    if (dup.length) W('repeated-copy', `${dup.length} sentence(s) appear more than once, e.g. "${dup[0].slice(0, 80)}"`, 'each section should say something new — copy-verification.md');
+    else P('repeated-copy', 'no sentence of 8+ words repeats on the page');
+  } catch (e) {
+    S('crawl-checks', `could not fetch ${URL} (${e.message})`);
+  }
+}
 
 // ---------- verdict ----------
 if (STRICT) for (const c of checks) if (c.status === 'warn') c.status = 'fail';

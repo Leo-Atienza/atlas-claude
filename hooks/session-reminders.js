@@ -29,16 +29,12 @@
 
 const fs = require('fs');
 const path = require('path');
-const { readStdin, isHookEnabled, paths } = require('./lib');
+const { readStdin, isHookEnabled, paths, writeJsonSafe } = require('./lib');
 
 function reminderArg() {
   const a = process.argv.find(x => x.startsWith('--reminder='));
   return a ? a.slice('--reminder='.length) : null;
 }
-
-const REMINDER = reminderArg();
-if (!REMINDER) process.exit(0);
-if (!isHookEnabled('session-reminders')) process.exit(0);
 
 // ── Detection helpers ─────────────────────────────────────────────────
 
@@ -133,7 +129,7 @@ const REMINDERS = {
       '  → Never claim UI is done without visual verification.',
       '',
       'Why: Insights report flagged multiple sessions where UI was declared "done"',
-      'but didn\'t match the design (cartoon icons vs blobs, tab-bar overlap, dark-mode',
+      'but didn\'t match the design (wrong icons, overlapping bars, dark-mode',
       'breaks). Front-loading the diff prevents the rework cycle.',
       '',
       'This reminder fires once per session per UI file edit.',
@@ -160,9 +156,6 @@ const REMINDERS = {
   },
 };
 
-const config = REMINDERS[REMINDER];
-if (!config) process.exit(0);
-
 // ── State (single JSON file per session, multi-key) ───────────────────
 
 function statePath(sessionId) {
@@ -180,7 +173,7 @@ function loadState(sessionId) {
 function markShown(sessionId, key) {
   const state = loadState(sessionId);
   state[key] = new Date().toISOString();
-  try { fs.writeFileSync(statePath(sessionId), JSON.stringify(state)); } catch (_) { /* fail-open */ }
+  writeJsonSafe(statePath(sessionId), state, 0); // F23: tmp.<pid> + rename
 }
 
 // ── Output ────────────────────────────────────────────────────────────
@@ -193,17 +186,37 @@ function emit(eventType, message) {
   }));
 }
 
-// ── Main ──────────────────────────────────────────────────────────────
+// ── Module entry (v10.31, routers) ────────────────────────────────────
+// Which reminders apply to which tool — the routers pass every tool through, so
+// the matcher the old settings rows carried lives here.
+const TOOLS = {
+  'build-ship-verify': new Set(['Bash']),
+  'ui-edit-design-check': new Set(['Write', 'Edit', 'MultiEdit']),
+  'doctrine-changelog': new Set(['Write', 'Edit', 'MultiEdit']),
+};
 
-readStdin((data) => {
-  if (!config.detect(data)) process.exit(0);
-
+/** router contract: run(data, reminderName) -> null | { context } */
+function run(data, reminder) {
+  const config = REMINDERS[reminder];
+  if (!config || !TOOLS[reminder].has(data?.tool_name)) return null;
+  if (!config.detect(data)) return null;
   const sessionId = data?.session_id || '';
-  if (!sessionId) process.exit(0);
+  if (!sessionId) return null;
+  if (loadState(sessionId)[reminder]) return null;
+  markShown(sessionId, reminder);
+  return { context: config.buildMessage() };
+}
 
-  const state = loadState(sessionId);
-  if (state[REMINDER]) process.exit(0);
+module.exports = { run, REMINDERS, matchesBuildCommand, isUiFile };
 
-  markShown(sessionId, REMINDER);
-  emit(config.eventType, config.buildMessage());
-});
+// ── CLI entry: node session-reminders.js --reminder=<name> ───────────
+
+if (require.main === module) {
+  const REMINDER = reminderArg();
+  if (!REMINDER || !REMINDERS[REMINDER]) process.exit(0);
+  if (!isHookEnabled('session-reminders')) process.exit(0);
+  readStdin((data) => {
+    const r = run(data || {}, REMINDER);
+    if (r) emit(REMINDERS[REMINDER].eventType, r.context);
+  });
+}

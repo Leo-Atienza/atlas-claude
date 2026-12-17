@@ -1,0 +1,1006 @@
+{
+  "_description": "Hand-maintained companion to the GENERATED config/capability-index.json (built by scripts/build-capability-index.js). Three jobs: (1) `mcp` — when / invoke / triggers for every MCP server in ~/.claude.json (servers have no frontmatter, so this is their only description); (2) `scripts` — the power scripts the user runs that no SKILL.md describes; (3) `overrides` — extra triggers or a better `when` for any index row by id (skill:<dir>, command:<name>, system:<SYS-ID>, agent:<name>, archived:<KEY>); (4) `sk_map` — SK-ids used in systems/*/SYSTEM.md `skills:` lists that no SKILL.md frontmatter `metadata.sk_id` declares, mapped to the skills/ directory name (the builder reads frontmatter sk_id and ACTIVE-DIRECTORY path cells first; this is the fallback). Only a top-level skill has a row: a Read-target nested in a bundle (SK-116/117/120/123 in fullstack-dev) cannot be mapped, and the builder warns about any extras key that matches no row. Triggers are short utterance fragments (semantic-router style): write them the way the user would phrase the request, lowercase, 1-3 words; the builder stems them. Hand-edit freely; rerun `node scripts/build-capability-index.js` or let the session-start staleness check regenerate. (5) `requires` — [{ ids: <regex over row ids>, any: [substrings] }]: matching rows are only suggested when the prompt contains one of the substrings (subject-gated packs).",
+  "mcp": {
+    "MCP_DOCKER": {
+      "when": "GitHub repos/issues/PRs, the memory graph, Neon Postgres via the Docker MCP gateway",
+      "invoke": "mcp__MCP_DOCKER__<tool> (github: list_issues, create_pull_request, search_code; memory: search_nodes; neon: run_sql)",
+      "triggers": [
+        "github issue",
+        "open issue",
+        "pull request",
+        "create pr",
+        "github repo",
+        "search code on github",
+        "neon",
+        "postgres database",
+        "run sql",
+        "database branch",
+        "memory graph",
+        "knowledge graph nodes"
+      ]
+    },
+    "tauri-mcp": {
+      "when": "Drive, inspect or debug a running Tauri desktop app window (webview DOM, IPC, logs)",
+      "invoke": "mcp__tauri-mcp__webview_dom_snapshot / ipc_execute_command / read_logs",
+      "triggers": [
+        "tauri",
+        "desktop app window",
+        "tauri window",
+        "webview",
+        "ipc command",
+        "desktop app debug"
+      ]
+    },
+    "lighthouse": {
+      "when": "Web performance, accessibility, SEO or Core Web Vitals audit of a URL",
+      "invoke": "mcp__lighthouse__run_audit / get_performance_score",
+      "triggers": [
+        "lighthouse",
+        "performance score",
+        "web performance",
+        "page speed",
+        "core web vitals",
+        "lcp",
+        "cls",
+        "accessibility audit",
+        "seo audit",
+        "perf audit",
+        "slow page",
+        "load time",
+        "performance audit"
+      ]
+    },
+    "vercel": {
+      "when": "Vercel deployments, build/runtime logs, env vars, domains, project settings",
+      "invoke": "mcp__vercel__list_deployments / get_runtime_logs / get_deployment",
+      "triggers": [
+        "vercel",
+        "deployment failed",
+        "deploy log",
+        "build log",
+        "production error",
+        "runtime logs",
+        "env var on vercel",
+        "preview deployment",
+        "domain dns",
+        "vercel project"
+      ]
+    },
+    "obsidian": {
+      "when": "Read, search or append the Obsidian vault (Documents/Wiki) through the REST plugin",
+      "invoke": "mcp__obsidian__obsidian_simple_search / obsidian_get_file_contents / obsidian_append_content",
+      "triggers": [
+        "obsidian",
+        "vault note",
+        "wiki page",
+        "search the vault",
+        "daily note",
+        "periodic note",
+        "append to note"
+      ]
+    },
+    "local-agent": {
+      "when": "Delegate summarize / classify / extract over files to the local 2B model (pass paths, never contents)",
+      "invoke": "mcp__local-agent__local_llm_agent (files: [...])",
+      "triggers": [
+        "summarize this log",
+        "classify these",
+        "extract from these files",
+        "local model",
+        "small model",
+        "ollama",
+        "digest this output",
+        "summarize the transcript",
+        "openrouter",
+        "openrouter free models"
+      ]
+    },
+    "mobile": {
+      "when": "Drive a phone/emulator: install, launch, tap, type, screenshot, record a mobile app",
+      "invoke": "mcp__mobile__mobile_take_screenshot / mobile_click_on_screen_at_coordinates / mobile_launch_app",
+      "triggers": [
+        "emulator",
+        "simulator",
+        "on the phone",
+        "android device",
+        "ios device",
+        "tap the button",
+        "mobile screenshot",
+        "install the apk",
+        "launch the app on device",
+        "screen recording",
+        "on the emulator",
+        "emulator screenshot",
+        "on the simulator",
+        "android emulator",
+        "ios simulator"
+      ]
+    },
+    "aws-mcp": {
+      "when": "Any AWS account work: list/describe resources, run boto3 scripts, AWS docs — never the AWS CLI in Bash",
+      "invoke": "mcp__aws-mcp__aws___run_script / aws___search_documentation",
+      "triggers": [
+        "aws",
+        "s3 bucket",
+        "lambda function",
+        "ec2 instance",
+        "iam policy",
+        "cloudformation",
+        "dynamodb",
+        "cloudwatch",
+        "aws account",
+        "bedrock",
+        "sagemaker"
+      ]
+    },
+    "code-review-graph": {
+      "when": "Structural code graph of a repo: impact radius, affected flows, review context, hub nodes",
+      "invoke": "mcp__code-review-graph__get_impact_radius_tool / get_review_context_tool / query_graph_tool",
+      "triggers": [
+        "impact of this change",
+        "what depends on",
+        "call graph",
+        "affected flows",
+        "blast radius",
+        "architecture overview",
+        "review context",
+        "code graph",
+        "who calls"
+      ]
+    },
+    "stitch": {
+      "when": "Generate or edit UI screens and design systems with Google Stitch from text",
+      "invoke": "mcp__stitch__generate_screen_from_text / list_screens / get_screen",
+      "triggers": [
+        "stitch",
+        "generate a screen",
+        "ui mockup",
+        "design mockup",
+        "screen design",
+        "design system from text",
+        "stitch project"
+      ]
+    }
+  },
+  "scripts": [
+    {
+      "id": "script:recall",
+      "name": "recall.js",
+      "when": "Search the whole brain (vault, atlas-kg, graphify, catalog, session set) for a past decision or topic",
+      "invoke": "node ~/.claude/scripts/recall.js \"<topic>\"  (or /recall)",
+      "domain": "general",
+      "triggers": [
+        "what did i decide",
+        "did we decide",
+        "last week",
+        "last time",
+        "have i dealt with",
+        "dealt with this before",
+        "previously",
+        "earlier session",
+        "remember when",
+        "we discussed",
+        "what do i know about",
+        "past notes",
+        "decided about",
+        "how did we",
+        "did i already"
+      ]
+    },
+    {
+      "id": "script:crun",
+      "name": "crun",
+      "when": "Run a chatty command (tests, build, lint, git diff, log tail) and get a local-model digest instead of raw output",
+      "invoke": "crun <command>",
+      "domain": "general",
+      "triggers": [
+        "run the tests",
+        "run the build",
+        "npm test",
+        "lint everything",
+        "git diff",
+        "tail the log",
+        "chatty output",
+        "long output",
+        "test suite"
+      ]
+    },
+    {
+      "id": "script:scrapepipe-cli",
+      "name": "scrape.py",
+      "when": "Scrape a page, PDF, site, video or thread into saved Markdown, or web-search with the top hits fetched",
+      "invoke": "python ~/.claude/skills/scrapepipe/scripts/scrape.py <page|crawl|video|reddit|search> ... --json",
+      "domain": "general",
+      "triggers": [
+        "scrape",
+        "scrape this site",
+        "save as markdown",
+        "crawl the site",
+        "archive the page",
+        "transcript of the video",
+        "youtube comments",
+        "reddit thread",
+        "search the web for",
+        "research online",
+        "collect the comments"
+      ]
+    },
+    {
+      "id": "script:crwl",
+      "name": "crwl",
+      "when": "Read one web page as clean markdown (rung 1 of the fetch cascade, handles JS challenges)",
+      "invoke": "crwl \"<url>\" -o markdown -b ignore_https_errors=false",
+      "domain": "general",
+      "triggers": [
+        "read this page",
+        "fetch the page",
+        "open this link",
+        "what does this url say",
+        "fetch the url",
+        "page content",
+        "read the article"
+      ]
+    },
+    {
+      "id": "script:env-safe",
+      "name": "env-safe",
+      "when": "Inspect an env file (key names, lengths, prefixes) without printing a single secret value",
+      "invoke": "env-safe list|check|shape <path>",
+      "domain": "general",
+      "triggers": [
+        "env file",
+        "environment variables",
+        "api key missing",
+        "which keys are set",
+        "secrets configured",
+        "dotenv",
+        "env vars present",
+        "check the env"
+      ]
+    },
+    {
+      "id": "script:shot",
+      "name": "shot.mjs",
+      "when": "Screenshot a running web page (desktop + mobile widths) for visual verification of UI work",
+      "invoke": "node ~/.claude/skills/impeccable/scripts/shot.mjs <url> [--out dir]",
+      "domain": "web",
+      "triggers": [
+        "screenshot the page",
+        "take a screenshot",
+        "visual check",
+        "how does it look",
+        "show me the page",
+        "screenshot at mobile width",
+        "verify visually"
+      ]
+    },
+    {
+      "id": "script:app-preflight",
+      "name": "app-preflight.mjs",
+      "when": "Pre-build check of an Expo/RN/Tauri app: toolchain, config, device/emulator readiness",
+      "invoke": "node ~/.claude/skills/tactile/scripts/app-preflight.mjs",
+      "domain": "native",
+      "triggers": [
+        "build the apk",
+        "eas build",
+        "expo build",
+        "run on emulator",
+        "app preflight",
+        "before building the app",
+        "release build",
+        "ipa build",
+        "tauri build"
+      ]
+    },
+    {
+      "id": "script:draft-commit",
+      "name": "draft-commit.js",
+      "when": "Draft the commit message from the staged diff (local model) — never auto-commit",
+      "invoke": "node ~/.claude/scripts/draft-commit.js",
+      "domain": "general",
+      "triggers": [
+        "commit this",
+        "commit message",
+        "write the commit",
+        "commit the changes",
+        "stage and commit",
+        "git commit"
+      ]
+    },
+    {
+      "id": "script:system-doctor",
+      "name": "system-doctor.js",
+      "when": "Run every ATLAS validator and print the 15-row scoreboard (green = no drift)",
+      "invoke": "node ~/.claude/scripts/system-doctor.js  (or /system-doctor)",
+      "domain": "atlas",
+      "triggers": [
+        "system doctor",
+        "validators",
+        "is atlas healthy",
+        "drift check",
+        "run the validators",
+        "scoreboard",
+        "atlas health"
+      ]
+    },
+    {
+      "id": "script:knowledge-append",
+      "name": "knowledge-append.js",
+      "when": "Append a KNOWLEDGE-NNN entry to the vault engineering pages with the required Type line and ID",
+      "invoke": "node ~/.claude/scripts/knowledge-append.js --type <type> --title \"...\" --body \"...\"",
+      "domain": "atlas",
+      "triggers": [
+        "knowledge entry",
+        "add to engineering knowledge",
+        "record this lesson",
+        "knowledge-",
+        "write it to the wiki engineering",
+        "log the learning"
+      ]
+    },
+    {
+      "id": "skill:ghost",
+      "name": "ghost:ghost",
+      "when": "Plain, short, human writing: emails, messages, posts, applications, reports, guides, READMEs, and Claude's own replies once it's on. Runs from the claude.ai account copy (edit source in skills/ghost).",
+      "invoke": "Skill: ghost:ghost  (or /ghost:ghost)",
+      "domain": "general",
+      "triggers": [
+        "ghost",
+        "make it shorter",
+        "too long",
+        "too many words",
+        "more concise",
+        "simpler words",
+        "plain english",
+        "straightforward",
+        "sound human",
+        "sound natural",
+        "less ai",
+        "sounds like ai",
+        "humanize",
+        "lazy writing",
+        "rewrite this email",
+        "sound like me",
+        "write it as me",
+        "say less",
+        "overcomplicated",
+        "less formal"
+      ]
+    }
+  ],
+  "overrides": {
+    "command:recall": {
+      "triggers": [
+        "what did i decide",
+        "did we decide",
+        "last week",
+        "last time",
+        "have i dealt with",
+        "dealt with this before",
+        "previously",
+        "earlier session",
+        "remember when",
+        "we discussed",
+        "what do i know about",
+        "decided about",
+        "did i already"
+      ]
+    },
+    "command:remember": {
+      "triggers": [
+        "remember this",
+        "note that",
+        "save this preference",
+        "remember that i",
+        "keep in mind",
+        "store this fact"
+      ]
+    },
+    "command:observe": {
+      "triggers": [
+        "dashboard",
+        "how is atlas behaving",
+        "tool health",
+        "hook health",
+        "usage stats",
+        "what fired",
+        "telemetry"
+      ]
+    },
+    "command:audit": {
+      "triggers": [
+        "audit",
+        "review this",
+        "critique",
+        "what should be done",
+        "what is remaining",
+        "findings"
+      ]
+    },
+    "skill:scrapepipe": {
+      "triggers": [
+        "scrape",
+        "scrape this site",
+        "into markdown",
+        "save as markdown",
+        "crawl",
+        "archive the page",
+        "transcript",
+        "youtube comments",
+        "reddit thread",
+        "research a topic",
+        "collect comments",
+        "watch this video",
+        "read this page",
+        "fetch the page",
+        "crwl",
+        "page as markdown",
+        "read the url",
+        "tweet",
+        "x post",
+        "hacker news",
+        "hn thread",
+        "reddit",
+        "youtube transcript"
+      ]
+    },
+    "skill:impeccable": {
+      "triggers": [
+        "landing page",
+        "make it beautiful",
+        "polish the ui",
+        "redesign",
+        "hero section",
+        "dashboard ui",
+        "web ui",
+        "component design",
+        "looks generic",
+        "frontend design",
+        "website"
+      ]
+    },
+    "skill:tactile": {
+      "triggers": [
+        "mobile screen",
+        "app screen",
+        "expo ui",
+        "react native ui",
+        "swiftui screen",
+        "compose screen",
+        "mobile ui",
+        "app looks",
+        "tab bar",
+        "onboarding screens",
+        "expo app",
+        "screen in my",
+        "react native screen",
+        "review this mobile",
+        "review the screen",
+        "mobile design review",
+        "against the ios guidelines",
+        "material 3",
+        "add a screen",
+        "build a screen",
+        "new screen in"
+      ]
+    },
+    "skill:ship-verify": {
+      "triggers": [
+        "is it deployed",
+        "did the build work",
+        "verify the apk",
+        "verify deploy",
+        "is it live",
+        "confirm the artifact",
+        "shipped",
+        "actually deployed",
+        "deployed and live",
+        "actually live",
+        "really deployed",
+        "build actually"
+      ]
+    },
+    "skill:design-check": {
+      "triggers": [
+        "figma",
+        "match the design",
+        "design reference",
+        "mockup",
+        "compare to the design",
+        "stitch link",
+        "pixel match",
+        "figma mockup",
+        "this figma",
+        "this mockup",
+        "like this design",
+        "from this screenshot",
+        "match this screenshot",
+        "like this figma",
+        "like the mockup"
+      ]
+    },
+    "skill:diagnosing-bugs": {
+      "triggers": [
+        "debug",
+        "diagnose",
+        "why is this failing",
+        "throws",
+        "not working",
+        "broken",
+        "regression",
+        "slow",
+        "crash",
+        "stack trace"
+      ]
+    },
+    "skill:session-digest": {
+      "triggers": [
+        "previous session",
+        "past session",
+        "what happened last session",
+        "session transcript",
+        "catch me up",
+        "last conversation"
+      ]
+    },
+    "skill:handoff": {
+      "triggers": [
+        "handoff",
+        "wrap up and push",
+        "done for the day",
+        "end of session"
+      ]
+    },
+    "skill:deck": {
+      "triggers": [
+        "slide deck",
+        "presentation",
+        "slides",
+        "pitch deck",
+        "pptx",
+        "powerpoint"
+      ]
+    },
+    "skill:diagram-design": {
+      "triggers": [
+        "diagram",
+        "architecture diagram",
+        "flowchart",
+        "sequence diagram",
+        "er diagram",
+        "draw the flow"
+      ]
+    },
+    "skill:graphify": {
+      "triggers": [
+        "knowledge graph",
+        "graph of this folder",
+        "graphify",
+        "map the codebase",
+        "cluster the docs"
+      ]
+    },
+    "skill:find-skills": {
+      "triggers": [
+        "is there a skill",
+        "find a skill",
+        "vet this skill",
+        "install this skill",
+        "skills.sh",
+        "vendor the skill",
+        "is this skill safe",
+        "add this repo as a skill"
+      ]
+    },
+    "skill:self-evolve": {
+      "triggers": [
+        "capability gap",
+        "we lack a tool",
+        "no tool for this",
+        "create a skill for",
+        "add an mcp for",
+        "new skill"
+      ]
+    },
+    "skill:image-editing": {
+      "triggers": [
+        "resize the image",
+        "crop",
+        "convert to webp",
+        "watermark",
+        "compress the image",
+        "thumbnail",
+        "png to jpg"
+      ]
+    },
+    "skill:wiki-manage": {
+      "triggers": [
+        "add to my wiki",
+        "wiki ingest",
+        "wiki lint",
+        "wiki health",
+        "ingest this into the wiki"
+      ]
+    },
+    "skill:ponytail": {
+      "triggers": [
+        "simplest thing",
+        "over-engineered",
+        "too complex",
+        "lazy version",
+        "minimal change",
+        "smallest fix"
+      ]
+    },
+    "skill:hyperframes": {
+      "triggers": [
+        "render a video",
+        "promo video",
+        "explainer video",
+        "motion graphic",
+        "html to video",
+        "animated video",
+        "captions video"
+      ]
+    },
+    "skill:demo-reel": {
+      "triggers": [
+        "demo video",
+        "demo reel",
+        "promo of the app",
+        "record the app",
+        "product video"
+      ]
+    },
+    "skill:mascot": {
+      "triggers": [
+        "mascot",
+        "brand character",
+        "favicon",
+        "app icon",
+        "logo character"
+      ]
+    },
+    "skill:drizzle-neon": {
+      "triggers": [
+        "drizzle",
+        "neon",
+        "schema migration",
+        "postgres schema",
+        "orm",
+        "add a database",
+        "database to my",
+        "database schema",
+        "database migration",
+        "drizzle schema"
+      ]
+    },
+    "skill:vitest-testing": {
+      "triggers": [
+        "unit tests",
+        "write tests",
+        "vitest",
+        "test coverage",
+        "testing library"
+      ]
+    },
+    "skill:clone-website": {
+      "triggers": [
+        "clone this website",
+        "replicate this site",
+        "copy this landing page",
+        "rebuild this site"
+      ]
+    },
+    "skill:prd-to-plan": {
+      "triggers": [
+        "prd",
+        "implementation plan",
+        "break down the prd",
+        "phased plan",
+        "tracer bullet"
+      ]
+    },
+    "skill:write-a-prd": {
+      "triggers": [
+        "write a prd",
+        "requirements doc",
+        "product requirements",
+        "spec out the feature"
+      ]
+    },
+    "skill:grill-me": {
+      "triggers": [
+        "grill me",
+        "stress test my plan",
+        "poke holes",
+        "challenge my thinking",
+        "devil's advocate"
+      ]
+    },
+    "skill:codebase-design": {
+      "triggers": [
+        "module boundary",
+        "deep module",
+        "interface design",
+        "where should the seam go",
+        "make it testable",
+        "api surface"
+      ]
+    },
+    "skill:writing-for-agents": {
+      "triggers": [
+        "edit the skill",
+        "write a skill",
+        "agents.md",
+        "claude.md",
+        "skill description",
+        "system prompt wording"
+      ]
+    },
+    "skill:skill-creator": {
+      "triggers": [
+        "create a skill",
+        "new skill",
+        "skill from scratch",
+        "improve this skill",
+        "skill eval"
+      ]
+    },
+    "skill:claude-real-video": {
+      "triggers": [
+        "watch this video",
+        "what happens in the video",
+        "video keyframes",
+        "analyze the video"
+      ]
+    },
+    "skill:eas-release": {
+      "triggers": [
+        "eas update",
+        "ota update",
+        "eas build",
+        "expo release",
+        "publish the update",
+        "fingerprint",
+        "to testflight",
+        "release the app",
+        "eas submit",
+        "over the air",
+        "push an update",
+        "ota update to"
+      ]
+    },
+    "skill:pptx-to-pdf": {
+      "triggers": [
+        "pptx to pdf",
+        "convert the deck to pdf",
+        "export slides as pdf"
+      ]
+    },
+    "skill:gsap": {
+      "triggers": [
+        "gsap",
+        "scrolltrigger",
+        "scroll animation",
+        "timeline animation",
+        "splittext",
+        "tween",
+        "framer motion",
+        "motion.dev",
+        "spring animation",
+        "animatepresence",
+        "layout animation",
+        "lenis",
+        "smooth scroll",
+        "css keyframes",
+        "keyframe animation",
+        "on scroll",
+        "animate on scroll",
+        "scroll-driven",
+        "pinned section",
+        "parallax"
+      ]
+    },
+    "skill:threejs": {
+      "triggers": [
+        "three.js",
+        "3d scene",
+        "react three fiber",
+        "webgl",
+        "3d model on the page",
+        "glsl shader",
+        "shadermaterial",
+        "vanilla three.js"
+      ]
+    },
+    "skill:next-upgrade": {
+      "triggers": [
+        "upgrade next",
+        "next.js upgrade",
+        "bump next",
+        "next 16",
+        "codemod"
+      ]
+    },
+    "skill:tailwind-setup": {
+      "triggers": [
+        "tailwind",
+        "set up tailwind",
+        "tailwind v4",
+        "theme tokens",
+        "dark mode setup"
+      ]
+    },
+    "skill:vercel-ai-sdk": {
+      "triggers": [
+        "ai sdk",
+        "streamtext",
+        "generatetext",
+        "chatbot",
+        "llm tool calling",
+        "usechat",
+        "streaming ai",
+        "ai responses",
+        "chat feature",
+        "ai chat",
+        "streaming chat",
+        "tool calling"
+      ]
+    },
+    "skill:make-video": {
+      "triggers": [
+        "study video",
+        "lesson video",
+        "study podcast",
+        "audio overview",
+        "make a video",
+        "video too quiet",
+        "check the video",
+        "master the audio",
+        "critique the video"
+      ]
+    },
+    "skill:better-auth": {
+      "triggers": [
+        "add login",
+        "login and",
+        "login page",
+        "sign in with",
+        "sign in page",
+        "sign up page",
+        "add auth",
+        "user accounts",
+        "magic link",
+        "passkey login",
+        "social login",
+        "protect the route"
+      ]
+    },
+    "skill:fastlane": {
+      "triggers": [
+        "to testflight",
+        "testflight build",
+        "match signing",
+        "ios code signing",
+        "app store connect api",
+        "upload to play"
+      ]
+    },
+    "skill:app-store-review": {
+      "triggers": [
+        "apple reject",
+        "rejected by apple",
+        "app store review",
+        "store rejection",
+        "app store guidelines",
+        "apple guidelines",
+        "apple review"
+      ]
+    },
+    "command:new-desktop-app": {
+      "triggers": [
+        "desktop app",
+        "tauri app",
+        "with tauri",
+        "create a desktop",
+        "new desktop",
+        "windows app",
+        "tauri updater",
+        "desktop installer"
+      ]
+    }
+  },
+  "sk_map": {
+    "SK-007": "threejs",
+    "SK-031": "next-upgrade",
+    "SK-040": "tailwind-setup",
+    "SK-042": "gsap",
+    "SK-056": "vitest-testing",
+    "SK-101": "wiki-manage",
+    "SK-102": "impeccable",
+    "SK-109": "graphify",
+    "SK-110": "handoff",
+    "SK-127": "design-check",
+    "SK-128": "ship-verify",
+    "SK-129": "vercel-ai-sdk",
+    "SK-130": "drizzle-neon",
+    "SK-134": "tactile",
+    "SK-135": "app-store-review",
+    "SK-136": "fastlane",
+    "SK-137": "upgrading-react-native",
+    "SK-138": "react-native-brownfield-migration",
+    "SK-139": "github-actions",
+    "SK-142": "self-evolve",
+    "SK-143": "hyperframes",
+    "SK-144": "claude-real-video",
+    "SK-145": "clone-website",
+    "SK-147": "svg-backgrounds",
+    "SK-152": "image-editing",
+    "SK-154": "diagram-design",
+    "SK-155": "ponytail",
+    "SK-156": "mascot",
+    "SK-157": "demo-reel",
+    "SK-159": "session-digest",
+    "SK-160": "eas-release",
+    "SK-162": "deck",
+    "SK-163": "scrapepipe",
+    "SK-132": "pptx-to-pdf"
+  },
+  "requires": [
+    {
+      "ids": "^skill:(aws-|amazon-bedrock$|launch-with-aws$|signing-in-to-aws$|setting-up-cloudwatch-observability$)",
+      "any": [
+        "aws",
+        "amazon",
+        "bedrock",
+        "sagemaker",
+        "cloudwatch",
+        "lambda",
+        "dynamodb",
+        "cognito",
+        "cloudformation",
+        "cdk",
+        "ec2",
+        "ecs",
+        "eks",
+        "fargate",
+        "s3 ",
+        "sqs",
+        "sns",
+        "kinesis",
+        "route 53",
+        "cloudfront",
+        "amplify"
+      ]
+    },
+    {
+      "ids": "^skill:(expo-|upgrading-expo$|use-dom$|native-data-fetching$|building-native-ui$|eas-release$)",
+      "any": [
+        "expo",
+        "eas ",
+        "react native",
+        "react-native",
+        "mobile app",
+        "testflight",
+        "play store",
+        "app store",
+        "android",
+        "ios",
+        " eas",
+        "ota update",
+        "over the air"
+      ]
+    },
+    {
+      "ids": "^skill:(swift-concurrency-pro|swift-testing-pro|swiftui-pro)$",
+      "any": [
+        "swift",
+        "swiftui",
+        "xcode",
+        "ios",
+        "macos"
+      ]
+    }
+  ]
+}

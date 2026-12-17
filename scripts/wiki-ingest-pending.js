@@ -3,7 +3,7 @@
  * wiki-ingest-pending.js — detect the wiki ingest backlog
  * =======================================================
  * Obsidian Web Clipper (and manual drops) land raw sources in
- * <your-vault-path>/raw/{articles,clips,papers,...}. They stay raw until
+ * ~/Documents/Wiki/raw/{articles,clips,papers,...}. They stay raw until
  * someone runs /wiki-ingest to compile them into wiki/source/ pages — and
  * compile is deliberately human-in-the-loop (the skill presents takeaways
  * and asks what to emphasize). So raw drops silently drift out of sync with
@@ -35,7 +35,7 @@ const path = require("path");
 
 const HOME = process.env.HOME || process.env.USERPROFILE;
 const CLAUDE_DIR = path.join(HOME, ".claude");
-const WIKI_ROOT = process.env.ATLAS_WIKI_ROOT || path.join(HOME, "Documents", "Wiki");
+const WIKI_ROOT = require("../hooks/lib/paths").wikiParent(); // ATLAS_WIKI_ROOT honoured (F25)
 const RAW_DIRS = ["raw/articles", "raw/clips", "raw/papers", "raw/presentations", "raw/spreadsheets"];
 // Every namespace a compile can land in — a raw referenced by any of these is ingested.
 const REF_DIRS = ["source", "synthesis", "concept", "entity"].map((d) => path.join(WIKI_ROOT, "wiki", d));
@@ -144,7 +144,7 @@ function renderSurface(backlog) {
   const oldest = backlog[0].age_days;
   const lines = [];
   lines.push(
-    `PENDING INGEST (<your-vault-path>/raw/): ${backlog.length} source` +
+    `PENDING INGEST (~/Documents/Wiki/raw/): ${backlog.length} source` +
       `${backlog.length === 1 ? "" : "s"} clipped but not compiled (oldest ${oldest}d)`
   );
   for (const b of backlog.slice(0, SURFACE_CAP)) {

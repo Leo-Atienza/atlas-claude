@@ -206,7 +206,7 @@ Disallow: /private/
 Sitemap: https://example.com/sitemap.xml
 ```
 
-**AI crawlers (2026): make a per-bot decision, never a blanket block.** `OAI-SearchBot`, `PerplexityBot`, `GoogleOther`, `Google-Extended`, and `ClaudeBot` each obey their own robots.txt user-agent — and a Disallow removes you from that bot's citations. Blocking them all means disappearing from AI answers entirely; decide per bot what that's worth. `llms.txt` is unproven (~0.015% adoption, no vendor confirmation) — a 5-minute speculative add at most. Make first paragraphs self-contained: they are what snippets and AI summaries extract.
+**AI crawlers (2026): make a per-bot decision, never a blanket block.** `OAI-SearchBot`, `PerplexityBot`, `GoogleOther`, `Google-Extended`, `Claude-SearchBot` and `Claude-User` each obey their own robots.txt user-agent — and a Disallow removes you from that bot's citations. `ClaudeBot` is Anthropic's *training* crawler: disallowing it opts out of model training, not of Claude's search answers (Anthropic crawler docs, checked 2026-11-06). Blocking them all means disappearing from AI answers entirely; decide per bot what that's worth. `llms.txt` is unproven (~0.015% adoption, no vendor confirmation) — a 5-minute speculative add at most. Make first paragraphs self-contained: they are what snippets and AI summaries extract.
 
 - **Sitemap**: max 50,000 URLs / 50MB per file (sitemap index beyond that); only canonical, indexable URLs; update `lastmod` on content change; submit to Search Console.
 - **Semantic landmarks**: `<header>`, `<nav>`, `<main>`, `<footer>` — one `<main>` per page. Crawlers and screen readers both depend on them.

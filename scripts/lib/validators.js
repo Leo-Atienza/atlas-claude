@@ -23,4 +23,15 @@ module.exports = [
   { id: 'systems',             file: 'validate-systems.js' },
   { id: 'agents',              file: 'validate-agents.js' },
   { id: 'brain-coverage',      file: 'validate-brain-coverage.js' },
+  { id: 'proposals',           file: 'validate-proposals.js' },
+  { id: 'capabilities',        file: 'validate-capabilities.js' },
+  // 2026-11-06 (audit F7): relative markdown links inside skills — validate-references skips skills/.
+  { id: 'skill-links',         file: 'validate-skill-links.js' },
+  // 2026-12-17 (WP0.3): the one validator that calls out to the network. Offline = "unknown", exit 0.
+  { id: 'cli-version',         file: 'validate-cli-version.js' },
+  // 2026-11-06 (audit F15): doc counts vs the ground-truth snapshot. Read-only; NEVER pass
+  // --regen here — it runs system-snapshot.js, which runs this manifest (recursion).
+  // afterSnapshot: it compares the docs to the snapshot ON DISK, so system-snapshot.js must run it
+  // after writing the new one, or its recorded verdict is one generation behind (2026-11-13).
+  { id: 'sync-counts',         file: 'sync-counts.js',                 args: ['--check', '--json'], afterSnapshot: true },
 ];

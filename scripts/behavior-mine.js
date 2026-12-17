@@ -47,6 +47,12 @@ function textOf(content) {
   if (Array.isArray(content)) return content.filter((b) => b.type === 'text').map((b) => b.text || '').join(' ');
   return '';
 }
+// A desktop quote-reply starts with "<!-- reply -->" and quotes Claude's text as "> " lines:
+// keep only the user's own words, so a quoted "you should ... instead" is not read as their correction.
+function ownWords(text) {
+  if (!/^<!-- reply\b/.test(text)) return text;
+  return text.split('\n').filter((l) => !/^\s*(<!-- reply\b.*-->\s*$|>)/.test(l)).join('\n').trim();
+}
 function isToolResult(content) { return Array.isArray(content) && content.some((b) => b.type === 'tool_result'); }
 function toolUses(content) { return Array.isArray(content) ? content.filter((b) => b.type === 'tool_use').map((b) => b.name) : []; }
 
@@ -73,7 +79,7 @@ async function mineTranscript(file, acc) {
     const c = o.message?.content;
     if (isToolResult(c)) continue;               // tool-result carrier, not a real message
     if (o.origin?.kind !== 'human') continue;    // task-notifications etc. are NOT user input
-    const txt = textOf(c).trim();
+    const txt = ownWords(textOf(c).trim());
     if (!txt || txt.startsWith('<')) continue;    // skip empty / xml-wrapped injections
     const project = path.basename(cwd);
     // rhythm
@@ -94,6 +100,23 @@ async function mineTranscript(file, acc) {
 }
 
 function ngrams(seq, n) { const out = []; for (let i = 0; i + n <= seq.length; i++) out.push(seq.slice(i, i + n).join(' → ')); return out; }
+
+// logs/user-rejections.jsonl holds three kinds of row and only one is a refusal: `kind: "deny"`
+// (a PermissionDenied event). `kind: "ask"` is a permission prompt that may well have been
+// approved, and `signal: "pre-hook-deny"` is one of our own hooks blocking a call. Counting all
+// three as "rejections" (the pre-v10.53 behaviour) reported 500 where 9 were real.
+function countRejections(rows, cutoff) {
+  const out = { total: 0, byTool: {}, asks: 0, hook_denies: 0 };
+  for (const o of rows) {
+    if (o.ts && Date.parse(o.ts) < cutoff) continue;
+    if (o.signal === 'pre-hook-deny') { out.hook_denies++; continue; }
+    if (o.kind === 'ask') { out.asks++; continue; }
+    if (o.kind !== 'deny') continue;
+    const t = o.tool || o.toolName || 'unknown';
+    out.total++; out.byTool[t] = (out.byTool[t] || 0) + 1;
+  }
+  return out;
+}
 
 function buildToolNgrams(toolSeqBySession) {
   const counts = new Map(); // ngram -> Set(sessions)
@@ -126,7 +149,7 @@ async function classifyCorrection(text) {
   const schema = { type: 'object', additionalProperties: false, required: ['bucket', 'confidence'], properties: { bucket: { type: 'string', enum: ['preference', 'error-pattern', 'one-off', 'unclear'] }, confidence: { type: 'number', minimum: 0, maximum: 1 }, hypothesis: { type: 'string' } } };
   const body = { model: CLASSIFY_MODEL, stream: false, think: false, format: schema, options: { temperature: 0 },
     messages: [
-      { role: 'system', content: 'You classify a user correction to an AI assistant into a bucket. Be STRICT:\n- "one-off" = tied to a SPECIFIC project, file, folder, feature, or name (e.g. "put this in the lab6 folder", "name it X", "add feature Y to this app"). Most corrections are one-off. When in doubt, one-off.\n- "preference" = a GENERALIZABLE style/workflow/rule that would apply across DIFFERENT projects (e.g. "keep it simple", "always use my personal-style skill", "don\'t overcomplicate", "prefer OKLCH over hex").\n- "error-pattern" = the assistant made a repeatable MISTAKE the user is catching (e.g. "you edited the wrong file again").\n- "unclear" = cannot tell.\nconfidence is 0.0–1.0. Give a one-line hypothesis of the durable rule ONLY for preference/error-pattern.' },
+      { role: 'system', content: 'You classify a user correction to an AI assistant into a bucket. Be STRICT:\n- "one-off" = tied to a SPECIFIC project, file, folder, feature, or name (e.g. "put this in the docs folder", "name it X", "add feature Y to this app"). Most corrections are one-off. When in doubt, one-off.\n- "preference" = a GENERALIZABLE style/workflow/rule that would apply across DIFFERENT projects (e.g. "keep it simple", "always use my style skill", "don\'t overcomplicate", "prefer OKLCH over hex").\n- "error-pattern" = the assistant made a repeatable MISTAKE the user is catching (e.g. "you edited the wrong file again").\n- "unclear" = cannot tell.\nconfidence is 0.0–1.0. Give a one-line hypothesis of the durable rule ONLY for preference/error-pattern.' },
       { role: 'user', content: `Correction: "${text}"` },
     ] };
   try {
@@ -163,7 +186,8 @@ async function main() {
       let rejections = { total: 0, byTool: {} };
       try {
         const lines = fs.readFileSync(REJECTIONS_LOG, 'utf8').trim().split('\n').filter(Boolean);
-        for (const l of lines) { try { const o = JSON.parse(l); const t = o.tool || o.toolName || 'unknown'; if (!o.ts || Date.parse(o.ts) >= cutoff) { rejections.total++; rejections.byTool[t] = (rejections.byTool[t] || 0) + 1; } } catch {} }
+        const rows = []; for (const l of lines) { try { rows.push(JSON.parse(l)); } catch {} }
+        rejections = countRejections(rows, cutoff);
       } catch {}
 
       // Classify EACH correction (deduped by exact text) — the local model buckets
@@ -176,7 +200,9 @@ async function main() {
       if (!NO_CLASSIFY) {
         const seen = new Set();
         const uniq = acc.corrections.filter((c) => { const k = c.text.trim(); if (seen.has(k)) return false; seen.add(k); return true; });
-        const clusterCountFor = (text) => { const g = clusters.find((cl) => cl.example === text); return g ? g.count : 1; };
+        // Distinct sessions, not raw repeats: three complaints in one session are one data point,
+        // so a one-day rant cannot reach the MEDIUM promotion at 3 (mural LearningEngine, MIT, 2026-10-19).
+        const clusterCountFor = (text) => { const g = clusters.find((cl) => cl.example === text); return g ? g.sessions.length : 1; };
         for (const c of uniq) {
           const cls = await classifyCorrection(c.text);
           if (!cls || cls.bucket === 'unclear' || cls.bucket === 'one-off') continue;
@@ -207,4 +233,4 @@ async function main() {
 }
 
 if (require.main === module) main();
-module.exports = { clusterCorrections, buildToolNgrams };
+module.exports = { clusterCorrections, buildToolNgrams, countRejections, mineTranscript };

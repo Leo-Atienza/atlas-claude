@@ -19,9 +19,9 @@
 
 const fs = require('fs');
 const path = require('path');
-const { readStdin, injectContext, isHookEnabled, paths } = require('./lib');
+const { readStdin, injectContext, isHookEnabled, paths, writeJsonSafe } = require('./lib');
 
-if (!isHookEnabled('archived-skill-offer')) process.exit(0);
+// v10.31: profile gate moved to the CLI entry (the router gates per module id).
 
 const MANIFEST = path.join(paths.claude, 'skills', 'archived-skills-manifest.json');
 const MAX_FS_OPS = 120; // hard budget — SessionStart must stay fast
@@ -30,21 +30,22 @@ function cwdSlug(cwd) {
   return String(cwd).replace(/[^A-Za-z0-9]+/g, '_').slice(0, 80);
 }
 
-readStdin((data) => {
-  const cwd = data.cwd || process.cwd();
+/** session-start-router contract (v10.31): null | { context } */
+function run(data) {
+  const cwd = (data && data.cwd) || process.cwd();
   // Never offer inside ~/.claude itself or the archive tree.
-  if (/[\\/]\.claude([\\/]|$)/.test(cwd)) process.exit(0);
+  if (/[\\/]\.claude([\\/]|$)/.test(cwd)) return null;
 
   const throttlePath = path.join(paths.cache, `archived-offer-${cwdSlug(cwd)}.json`);
   try {
     const t = JSON.parse(fs.readFileSync(throttlePath, 'utf8'));
-    if (Date.now() - (t.ts || 0) < 24 * 3600 * 1000) process.exit(0);
+    if (Date.now() - (t.ts || 0) < 24 * 3600 * 1000) return null;
   } catch (_) { /* no throttle yet */ }
 
   let manifest;
-  try { manifest = JSON.parse(fs.readFileSync(MANIFEST, 'utf8')); } catch (_) { process.exit(0); }
+  try { manifest = JSON.parse(fs.readFileSync(MANIFEST, 'utf8')); } catch (_) { return null; }
   const entries = Object.entries(manifest.skills || {});
-  if (!entries.length) process.exit(0);
+  if (!entries.length) return null;
 
   // One package.json read for detect_packages matching.
   let deps = null;
@@ -87,13 +88,29 @@ readStdin((data) => {
     const hit = matchEntry(entry);
     if (!hit) continue;
     const [id, e] = entry;
-    try { fs.writeFileSync(throttlePath, JSON.stringify({ ts: Date.now(), id })); } catch (_) { /* fail-open */ }
-    injectContext(
+    writeJsonSafe(throttlePath, { ts: Date.now(), id }); // fail-open inside
+    // v10.36 (audit 2026-11-06 #5): an entry with `location` ships inside a live bundle and was never
+    // archived — there is nothing to mv back, so its restore_hint (how to read it) is the whole offer.
+    if (e.location) {
+      return { context:
+        `ARCHIVED SKILL MATCH: this repo matches ${hit} → bundled skill "${e.name}" (${id}): ` +
+        `${e.restore_hint || `Read ${e.location}`}. Offer it to the user if the task needs it.` };
+    }
+    return { context: // at most one offer
       `ARCHIVED SKILL MATCH: this repo matches ${hit} → archived skill "${e.name}" (${id}). ` +
       `If the task needs it, offer the user the restore: see skills/ARCHIVE-DIRECTORY.md (restore = mv skills/_archived/<dir> back` +
-      `${e.restore_hint ? `; ${e.restore_hint}` : ''}). Never restore without asking.`
-    );
-    process.exit(0); // at most one offer
+      `${e.restore_hint ? `; ${e.restore_hint}` : ''}). Never restore without asking.` };
   }
-  process.exit(0);
-});
+  return null;
+}
+
+module.exports = { run };
+
+if (require.main === module) {
+  if (!isHookEnabled('archived-skill-offer')) process.exit(0);
+  readStdin((data) => {
+    const r = run(data || {});
+    if (r) injectContext(r.context);
+    process.exit(0);
+  });
+}

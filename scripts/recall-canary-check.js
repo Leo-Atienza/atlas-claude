@@ -25,11 +25,7 @@ const CACHE = path.join(HOME, '.claude', 'cache', 'recall-embeddings.json');
 const CANARY = path.join(HOME, '.claude', 'local-llm', 'evals', 'recall-canary.json');
 const METRIC = path.join(HOME, '.claude', 'cache', 'recall-canary-metric.jsonl');
 
-function cosine(a, b) {
-  let d = 0, na = 0, nb = 0;
-  for (let i = 0; i < a.length; i++) { d += a[i] * b[i]; na += a[i] * a[i]; nb += b[i] * b[i]; }
-  return d / (Math.sqrt(na) * Math.sqrt(nb) || 1);
-}
+const { cosine } = require('../hooks/lib/vec');
 
 async function runCanaries() {
   const cache = JSON.parse(fs.readFileSync(CACHE, 'utf8'));

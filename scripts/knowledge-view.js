@@ -125,7 +125,7 @@ function main() {
   const general = domain === 'general' ? [] : all.filter(e => e.domain === 'general');
 
   const lines = [
-    `> GENERATED VIEW — do not edit. Source: <your-vault-path>/wiki/engineering/*.md`,
+    `> GENERATED VIEW — do not edit. Source: ~/Documents/Wiki/wiki/engineering/*.md`,
     `> Regenerate: \`node scripts/knowledge-view.js ${domain}\` · Generated: ${new Date().toISOString().slice(0, 10)}`,
     '',
     `# Knowledge view: ${domain} (${inDomain.length} entries; vault total ${all.length})`,

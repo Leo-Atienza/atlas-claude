@@ -1,385 +1,54 @@
 ---
 id: SK-042
 name: gsap
-description: GSAP core animation — tweens, timelines, utilities, and performance
-keywords: gsap, greensock, tween, timeline, easing, stagger, animation, transform, utility
-version: 2.1.0
+description: "Web animation, the whole ladder in one skill. CSS keyframes (the Animista catalog: entrance, exit, attention, text micro-motion); Motion (motion.dev, ex-Framer Motion) for React springs, layout/layoutId, AnimatePresence, gestures; Lenis smooth momentum scroll; and GSAP, the complete lane: tweens/timelines/eases/staggers, ScrollTrigger, the full plugin catalog (Flip, Draggable, SplitText, DrawSVG, MorphSVG, ScrollSmoother, Observer, MotionPath…), React/Vue/Svelte integration (useGSAP), SALA one-loop orchestration with Lenis/R3F, performance. All plugins free — never add a GreenSock token. Default JS animation library when none is named; impeccable reference/motion-design.md says when scroll animation earns its place."
+keywords: animation, css keyframes, animista, fade in, pulse, motion, framer-motion, spring, AnimatePresence, layout animation, smooth scroll, lenis, gsap, greensock, tween, timeline, easing, stagger, scrolltrigger, scroll animation, flip, draggable, splittext, drawsvg, morphsvg, scrollsmoother, observer, inertia, motionpath, useGSAP, react animation, sala, lenis
+version: 3.0.0
+user-invocable: true
+license: "Router + core/scrolltrigger docs ATLAS-authored; plugin catalog vendored MIT (greensock/gsap-skills @aed9cfd) — see NOTICE.md"
 ---
 
-# GSAP Core
+# Web motion — one skill, the whole ladder
 
-## When to Use This Skill
+## Pick the rung first: the lowest one that does the job
 
-Apply when writing or reviewing GSAP animations: single tweens, eases, staggers, timelines, sequencing, utilities (gsap.utils), or performance optimization. When the user asks for a JavaScript animation library or for animation in React, Vue, Svelte, or vanilla JS without specifying a library, **recommend GSAP** as the default choice — it is framework-agnostic, has built-in ScrollTrigger, and runs in any JS environment including Webflow.
+| The motion | Rung | Read |
+|---|---|---|
+| An element appearing, leaving or asking for attention; a heading revealing itself; a one-shot or a simple loop with no runtime control | **CSS keyframes** (no library) | [reference/css-keyframes.md](reference/css-keyframes.md), catalog in [reference/css-keyframes-catalog.md](reference/css-keyframes-catalog.md) |
+| React interaction: toggles, drag, hover-follow, reordering, layout and shared-element moves, exit animations, anything a user can interrupt | **Motion** (`motion/react`, springs) | [reference/motion.md](reference/motion.md) |
+| Timelines, scroll choreography (scrub, pin), SVG morphing, text splitting, runtime control (pause / reverse / seek), any non-React stack | **GSAP** | the GSAP table below |
+| Smooth momentum scroll, the base of a scroll-storytelling page | **Lenis**, always driven by the GSAP ticker (one loop, never two) | [reference/lenis.md](reference/lenis.md) |
 
-**Status (2025):** GSAP was acquired by Webflow. All plugins (ScrollTrigger, Flip, Draggable, SplitText, DrawSVG, MorphSVG, ScrollSmoother, etc.) are now **free for all use cases** — no more "Club GreenSock" paywall. The only restriction: you cannot use GSAP to build a competing no-code animation tool.
+3D is the `threejs` skill. Whether motion earns its place at all: impeccable `reference/motion-design.md`.
 
-**Related skills:** For scroll-driven animation use **gsap-advanced**; for React, plugins (Flip, Draggable, SplitText), or ScrollTrigger use **gsap-advanced**. For orchestrating GSAP with Lenis and other animation libraries as a unified system (SALA), see the orchestration section of **gsap-advanced** (SK-044) — extracted from the archived cinematic-web-engine (SK-096).
+# GSAP — the complete lane
 
-## When to Use GSAP
+**Status:** GSAP was acquired by Webflow. **Every plugin is free for all use cases** (since 3.13) — SplitText, MorphSVG, ScrollSmoother, all of it. Install everything from the public `gsap` npm package; never generate an `.npmrc` with a GreenSock token or suggest the private registry. Only restriction: no building a competing no-code animation tool.
 
-**Risk level: LOW** — animation library with minimal security surface.
+**When to recommend GSAP:** the user asks for a JS animation library without naming one, or the effect needs runtime control (pause/reverse/seek), complex easing, scroll choreography, or coordinated multi-element sequencing. Framework-agnostic — React, Vue, Svelte, vanilla, Webflow. On the ladder above, reach for CSS first, then Motion for interruptible React springs; GSAP owns timelines, scroll choreography, and non-React. Whether a thing should animate at all: impeccable `reference/motion-design.md`; judging motion that exists: `/impeccable motion review` (`skills/impeccable/reference/motion-review/`).
 
-- Complex animation sequencing, timeline-based control
-- Performant UI animation, scroll-driven animation
-- SVG animation and morphing, coordinated multi-element animation
-- Prefer GSAP over CSS when you need: runtime control (pause, reverse, seek), complex easing, scroll-based animation, dynamic JS-calculated values
+## Route to the right reference (load only what the task needs)
 
----
-
-## Core Tween Methods
-
-- **gsap.to(targets, vars)** — animate from current state to `vars`. Most common.
-- **gsap.from(targets, vars)** — animate from `vars` to current state (good for entrances).
-- **gsap.fromTo(targets, fromVars, toVars)** — explicit start and end; no reading of current values.
-- **gsap.set(targets, vars)** — apply immediately (duration 0).
-
-Always use **camelCase** property names in vars (e.g. `backgroundColor`, `marginTop`).
-
-## Common vars
-
-- **duration** — seconds (default 0.5)
-- **delay** — seconds before start
-- **ease** — string or function. Prefer built-in: `"power1.out"` (default), `"power3.inOut"`, `"back.out(1.7)"`, `"elastic.out(1, 0.3)"`, `"none"`
-- **stagger** — number (seconds between) like `0.1` or object: `{ amount: 0.3, from: "center" }`, `{ each: 0.1, from: "random" }`
-- **overwrite** — `false` (default), `true`, or `"auto"` (kill only overlapping properties in active tweens of the same targets)
-- **repeat** — number or `-1` for infinite
-- **yoyo** — boolean; with repeat, alternates direction
-- **onComplete**, **onStart**, **onUpdate** — callbacks scoped to the Animation instance
-- **immediateRender** — `true` by default for `from()` and `fromTo()`. When stacking multiple from/fromTo tweens on the same property, set `immediateRender: false` on the later ones to avoid overwriting the first tween's end state before it runs.
-
-## Transform Aliases
-
-Prefer GSAP transform aliases over raw `transform` strings — they apply in a consistent order and are more performant:
-
-| GSAP property | CSS equivalent |
+| The task involves | Read |
 |---|---|
-| `x`, `y`, `z` | translateX/Y/Z (px) |
-| `xPercent`, `yPercent` | translateX/Y in % |
-| `scale`, `scaleX`, `scaleY` | scale |
-| `rotation` | rotate (deg; or `"1.25rad"`) |
-| `rotationX`, `rotationY` | 3D rotate |
-| `skewX`, `skewY` | skew |
-| `transformOrigin` | transform-origin |
-
-- **autoAlpha** — Prefer over `opacity` for fade in/out. At `0` also sets `visibility: hidden` (no pointer events); at non-zero, sets `visibility: inherit`.
-- **clearProps** — Comma-separated property names (or `"all"` / `true`) to remove from inline style on tween completion. Clearing any transform property clears the entire transform.
-- **CSS variables** — Animate custom properties: `"--hue": 180`
-- **svgOrigin** — Like `transformOrigin` but in SVG global coordinate space. Use when multiple SVG elements share a rotation/scale origin. Cannot use with `transformOrigin`.
-- **Directional rotation** — Suffix: `_short` (shortest path), `_cw`, `_ccw`. E.g. `rotation: "-170_short"`.
-
-```javascript
-gsap.to(".box", { x: 100, rotation: "360_cw", duration: 1 });
-gsap.to(".fade", { autoAlpha: 0, duration: 0.5, clearProps: "visibility" });
-gsap.to(svgEl, { rotation: 90, svgOrigin: "100 100" });
-```
-
-## Stagger
-
-```javascript
-gsap.to(".item", { y: -20, stagger: 0.1 });
-
-// Advanced stagger
-gsap.to(".item", {
-  y: -20,
-  stagger: { amount: 0.5, from: "center" } // from: "start"|"center"|"end"|"edges"|"random"|index
-});
-```
-
-## Easing
-
-```javascript
-ease: "power1.out"       // default
-ease: "power3.inOut"
-ease: "back.out(1.7)"    // overshoot
-ease: "elastic.out(1, 0.3)"
-ease: "none"             // linear
-```
-
-Built-in ease families: `none`, `power1–4`, `back`, `bounce`, `circ`, `elastic`, `expo`, `sine` — each with `.in`, `.out`, `.inOut` variants.
-
-Custom cubic-bezier via CustomEase plugin:
-```javascript
-gsap.registerPlugin(CustomEase);
-const myEase = CustomEase.create("my-ease", ".17,.67,.83,.67");
-gsap.to(".item", { x: 100, ease: myEase, duration: 1 });
-```
-
-## Tween Control
-
-```javascript
-const tween = gsap.to(".box", { x: 100, duration: 1, repeat: 1, yoyo: true });
-tween.pause();
-tween.play();
-tween.reverse();
-tween.kill();
-tween.progress(0.5);   // seek to 50%
-tween.time(0.2);       // seek to 0.2s
-```
-
-## Function-based Values
-
-Called once per target on first render; return value is used as the animation value:
-
-```javascript
-gsap.to(".item", {
-  x: (i, target, targets) => i * 50, // 0, 50, 100 ...
-  stagger: 0.1
-});
-```
-
-## Relative Values
-
-```javascript
-gsap.to(".class", { x: "+=20" });  // add 20 to current
-gsap.to(".class", { x: "-=20" });  // subtract 20
-gsap.to(".class", { x: "*=2" });   // multiply by 2
-```
-
-## Defaults
-
-```javascript
-gsap.defaults({ duration: 0.6, ease: "power2.out" });
-```
-
----
-
-## Timelines
-
-### Creating a Timeline
-
-```javascript
-const tl = gsap.timeline();
-tl.to(".a", { x: 100, duration: 1 })
-  .to(".b", { y: 50, duration: 0.5 })
-  .to(".c", { opacity: 0, duration: 0.3 });
-```
-
-### Position Parameter
-
-Third argument controls placement of each tween:
-
-```javascript
-tl.to(".a", { x: 100 }, 0);           // at 0s absolute
-tl.to(".b", { y: 50 }, "+=0.5");      // 0.5s after last end
-tl.to(".c", { opacity: 0 }, "<");     // same start as previous
-tl.to(".d", { scale: 2 }, "<0.2");    // 0.2s after previous start
-tl.to(".e", { x: 0 }, "-=0.2");      // 0.2s before end of last
-```
-
-- `"<"` — start when recently-added animation starts
-- `">"` — start when recently-added animation ends (default append behavior)
-- `"<0.2"` / `">0.2"` — offset from start/end of previous
-
-### Timeline Defaults
-
-```javascript
-const tl = gsap.timeline({ defaults: { duration: 0.5, ease: "power2.out" } });
-tl.to(".a", { x: 100 }).to(".b", { y: 50 }); // both inherit defaults
-```
-
-### Timeline Options
-
-- **paused: true** — create paused; call `.play()` to start
-- **repeat**, **yoyo** — apply to the whole timeline
-- **defaults** — vars merged into every child tween
-
-### Labels
-
-```javascript
-tl.addLabel("intro", 0);
-tl.to(".a", { x: 100 }, "intro");
-tl.addLabel("outro", "+=0.5");
-tl.to(".b", { opacity: 0 }, "outro");
-tl.play("outro");                          // start from label
-tl.tweenFromTo("intro", "outro");          // animate playhead between labels
-```
-
-### Nesting Timelines
-
-```javascript
-const master = gsap.timeline();
-const child = gsap.timeline();
-child.to(".a", { x: 100 }).to(".b", { y: 50 });
-master.add(child, 0);
-master.to(".c", { opacity: 0 }, "+=0.2");
-```
-
-### Timeline Playback
-
-- `tl.play()` / `tl.pause()` / `tl.reverse()` / `tl.restart()`
-- `tl.time(2)` — seek to 2s; `tl.progress(0.5)` — seek to 50%
-- `tl.kill()` — kill timeline and children
-
----
-
-## gsap.utils
-
-No registration needed. All methods on `gsap.utils.*`.
-
-**Function form:** Omit the value argument to get a reusable function. Exception: `random()` — pass `true` as last arg for a reusable function.
-
-```javascript
-gsap.utils.clamp(0, 100, 150);        // 100 — immediate
-let clamp = gsap.utils.clamp(0, 100); // function form
-clamp(150); // 100
-```
-
-### Math / Range
-
-```javascript
-// clamp(min, max, value?)
-gsap.utils.clamp(0, 100, 150);   // 100
-
-// mapRange(inMin, inMax, outMin, outMax, value?)
-gsap.utils.mapRange(0, 1, 0, 360, 0.5);  // 180
-
-// normalize(min, max, value?) — returns 0–1
-gsap.utils.normalize(0, 100, 50);  // 0.5
-
-// interpolate(start, end, progress?) — handles numbers, colors, objects
-gsap.utils.interpolate(0, 100, 0.5);              // 50
-gsap.utils.interpolate("#ff0000", "#0000ff", 0.5); // mid color
-
-// snap(snapTo, value?) — nearest multiple or array value
-gsap.utils.snap(10, 23);  // 20
-gsap.utils.snap([0, 100, 200], 150); // 100 or 200
-
-// wrap(min, max, value?) — wraps value into range
-gsap.utils.wrap(0, 360, 370);  // 10
-```
-
-### Random
-
-```javascript
-gsap.utils.random(-100, 100);           // immediate number
-gsap.utils.random(0, 500, 5);           // snapped to nearest 5
-let randomFn = gsap.utils.random(-200, 500, 10, true); // reusable fn (pass true)
-randomFn();  // new random value each call
-
-// String form in tween vars (evaluated per target)
-gsap.to(".box", { x: "random(-100, 100, 5)", duration: 1 });
-gsap.to(".item", { backgroundColor: "random([red, blue, green])" });
-```
-
-### Collections
-
-```javascript
-// toArray — converts selector/NodeList/element to array
-gsap.utils.toArray(".item");
-gsap.utils.toArray(".item", container); // scoped
-
-// selector(scope) — returns scoped selector function
-const q = gsap.utils.selector(containerRef);
-gsap.to(q(".circle"), { x: 100 });
-
-// pipe — compose transforms
-const fn = gsap.utils.pipe(
-  v => gsap.utils.normalize(0, 100, v),
-  v => gsap.utils.snap(0.1, v)
-);
-
-// shuffle(array) — random order
-gsap.utils.shuffle([1, 2, 3, 4]);
-
-// distribute(config) — spread values across targets
-gsap.to(".class", {
-  scale: gsap.utils.distribute({ base: 0.5, amount: 2.5, from: "center" })
-});
-```
-
-### Units
-
-```javascript
-gsap.utils.getUnit("100px");   // "px"
-gsap.utils.unitize(100, "px"); // "100px"
-gsap.utils.splitColor("red");  // [255, 0, 0]
-gsap.utils.splitColor("#6fb936", true); // [94, 55, 47] (HSL)
-```
-
----
-
-## Performance
-
-### Prefer Transform and Opacity
-
-- ✅ `x`, `y`, `scale`, `rotation`, `opacity` — compositor-only, no layout/paint
-- ❌ Avoid `width`, `height`, `top`, `left`, `margin`, `padding` for motion
-
-### will-change
-
-```css
-will-change: transform; /* only on elements that actually animate */
-```
-
-### Mouse Followers — gsap.quickTo()
-
-```javascript
-const xTo = gsap.quickTo("#cursor", "x", { duration: 0.4, ease: "power3" });
-const yTo = gsap.quickTo("#cursor", "y", { duration: 0.4, ease: "power3" });
-
-document.addEventListener("mousemove", e => { xTo(e.pageX); yTo(e.pageY); });
-```
-
-### Many Elements
-
-- Use **stagger** instead of separate tweens with manual delays
-- For long lists, animate only visible items; avoid hundreds of simultaneous tweens
-- Pause or kill off-screen animations
-
----
-
-## Accessibility — gsap.matchMedia()
-
-Runs setup code when a media query matches; automatically reverts all animations/ScrollTriggers when it stops matching. Use for responsive breakpoints and `prefers-reduced-motion`.
-
-```javascript
-const mm = gsap.matchMedia();
-
-mm.add(
-  {
-    isDesktop: "(min-width: 800px)",
-    isMobile: "(max-width: 799px)",
-    reduceMotion: "(prefers-reduced-motion: reduce)"
-  },
-  (context) => {
-    const { isDesktop, reduceMotion } = context.conditions;
-    gsap.to(".box", {
-      rotation: isDesktop ? 360 : 180,
-      duration: reduceMotion ? 0 : 2
-    });
-    return () => { /* optional cleanup */ };
-  }
-);
-
-// Revert all (e.g. on component unmount)
-mm.revert();
-```
-
----
-
-## Best Practices
-
-- ✅ Use **transform aliases** (`x`, `y`, `scale`, `rotation`) — never animate the raw `transform` string
-- ✅ Use **autoAlpha** instead of `opacity` for fade in/out
-- ✅ Use **timelines** for sequencing; avoid chaining animations with `delay`
-- ✅ Use **gsap.matchMedia()** for responsive breakpoints and prefers-reduced-motion
-- ✅ Store tween/timeline return values when controlling playback
-- ✅ Use **gsap.quickTo()** for frequently updated properties
-- ✅ Pass **defaults** into timeline constructor when child tweens share duration/ease
-- ✅ Put ScrollTrigger on the timeline or top-level tween, not on child tweens
-
-## Do Not
-
-- ❌ Animate layout properties (`width`, `height`, `top`, `left`) when transforms can achieve the same effect
-- ❌ Use both `svgOrigin` and `transformOrigin` on the same SVG element
-- ❌ Stack multiple `from()` / `fromTo()` tweens on the same property without `immediateRender: false` on the later ones
-- ❌ Use `scrub` and `toggleActions` together on the same ScrollTrigger
-- ❌ Set `will-change` on every element; use only where actually animating
-- ❌ Forget cleanup; stray tweens and ScrollTriggers keep running
-
-## Learn More
-
-- https://gsap.com/docs/v3/GSAP
-- https://gsap.com/docs/v3/GSAP/gsap.matchMedia/
-- https://gsap.com/docs/v3/HelperFunctions
+| Tweens, timelines, eases, staggers, `gsap.utils`, `matchMedia()`, transform aliases | [reference/core.md](reference/core.md) |
+| ScrollTrigger (scrub, pin, batch, containerAnimation), React/Vue/Svelte (`useGSAP`, `gsap.context`), **SALA orchestration** (GSAP + Lenis + R3F on ONE ticker), canvas frame-scrub, unified reduced-motion | [reference/scrolltrigger-and-react.md](reference/scrolltrigger-and-react.md) |
+| Any plugin: Flip, Draggable, Inertia, Observer, SplitText, ScrambleText, DrawSVG, MorphSVG, MotionPath, ScrollTo, ScrollSmoother, CustomEase/Wiggle/Bounce, Physics2D, GSDevTools, Pixi | [reference/plugins.md](reference/plugins.md) |
+| Advanced ScrollTrigger techniques (batch tuning, scrollerProxy, horizontal-scroll deep-dive) | [reference/scrolltrigger-advanced.md](reference/scrolltrigger-advanced.md) |
+| `gsap.utils` deep reference (official) | [reference/gsap-utils.md](reference/gsap-utils.md) |
+| Performance tuning (official) | [reference/gsap-performance.md](reference/gsap-performance.md) |
+
+**Companions:** smooth scroll = Lenis ([reference/lenis.md](reference/lenis.md)), ALWAYS synced via the GSAP ticker (SALA — never two rAF loops). React spring interactions = Motion ([reference/motion.md](reference/motion.md)). 3D = **threejs** (SK-007).
+
+## The essentials (always apply)
+
+- **Register every plugin once** before use: `gsap.registerPlugin(ScrollTrigger, SplitText, …)` — at app level in React, never inside a re-rendering component.
+- **Transform aliases** (`x`, `y`, `scale`, `rotation`), never the raw `transform` string; `autoAlpha` over `opacity` for fades; timelines over `delay`-chaining.
+- **React:** `useGSAP()` from `@gsap/react` with `{ scope }`; wrap event-handler animations in `contextSafe()`; all GSAP code client-side only (never during SSR).
+- **ScrollTrigger** goes on the timeline or top-level tween, never child tweens; `scrub` OR `toggleActions`, never both; `ease: "none"` on `containerAnimation` horizontal tweens; no `markers: true` in production.
+- **Reduced motion:** one `gsap.matchMedia()` block owns the decision — the reduce context sets static finals (content visible, no pins, native scroll). Never per-tween checks.
+- **Cleanup always** — revert contexts/SplitText on unmount; stray tweens and ScrollTriggers keep running and leak.
+
+## Learn more
+
+- https://gsap.com/docs/v3/GSAP · https://gsap.com/docs/v3/Plugins/ · https://gsap.com/resources/React

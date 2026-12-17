@@ -33,7 +33,7 @@ If no rule matches confidently (≥70%), fall through to the `default` rule whic
 Based on the matched rule's `route.system`:
 
 ### personal (feedback / user / project / reference / procedure / reflection)
-- v8.0.0 layout: files live under `<your-vault-path>/wiki/personal/<namespace>/<slug>.md`
+- v8.0.0 layout: files live under `~/Documents/Wiki/wiki/personal/<namespace>/<slug>.md`
   - `feedback/` — behavioral corrections from the user
   - `procedures/` — patterns / how-to / multi-step procedures
   - `project-state/` — durable facts about specific projects
@@ -44,11 +44,10 @@ Based on the matched rule's `route.system`:
 - If file exists: read it, decide if this is an update (same topic) or a new entry. Update existing > create duplicate.
 - Frontmatter (vault standard, 8 required keys): `title`, `type`, `topic`, `summary`, `keywords`, `created`, `updated`, `status`
 - Body: lead with the rule itself, then `## Why` and `## How to apply` sections (H2 headers, per the v8.0.0 vault schema)
-- Index regen: `<your-vault-path>/wiki/personal/<namespace>/_index.md` is auto-maintained by `scripts/wiki-hot-refresh.js` / the `wiki-manage` skill — do not hand-edit.
+- Index regen: `~/Documents/Wiki/wiki/personal/<namespace>/_index.md` is auto-maintained by `scripts/wiki-hot-refresh.js` / the `wiki-manage` skill — do not hand-edit.
 
 ### engineering (G-PAT / G-SOL / G-ERR / G-PREF / G-FAIL)
-- Append to the matching monolithic vault file: `<your-vault-path>/wiki/engineering/{patterns,solutions,errors,preferences,failures}.md`
-- Allocate the id and format the entry per the canonical protocol `~/.claude/scripts/progressive-learning/KNOWLEDGE-WRITE.md` (`## KNOWLEDGE-NNN:` H2 header + `**Date** | **Type** | **Tags**` line + body). Read 1-2 existing entries to match style.
+- Append through the writer, never by hand: `node ~/.claude/scripts/knowledge-append.js --type <pattern|solution|error|preference|failure> --title "<title>" --tags "#a #b" --confidence HIGH|MEDIUM|LOW [--domain <token>] --body-file <path>` — it picks the file under `~/Documents/Wiki/wiki/engineering/`, allocates the global next `KNOWLEDGE-NNN` id, emits the `**Date** | **Type** | **Tags**` line and re-validates the vault (protocol + format spec: `~/.claude/scripts/progressive-learning/KNOWLEDGE-WRITE.md`). Read 1-2 existing entries to match the body style; exit 2 "already has this title" = update that entry in place.
 - Tag confidence: `[HIGH]` (proven 3+), `[MEDIUM]` (once), `[LOW]` (theoretical)
 - Generalize: redact client/project specifics
 
@@ -57,11 +56,11 @@ Based on the matched rule's `route.system`:
 - Subject/predicate/object must be short (1-3 words each). If the fact is too vague to extract a triple, route to `wiki` synthesis instead.
 
 ### wiki
-- Invoke `wiki-manage` skill in `ingest` mode for new sources, or write directly to `<your-vault-path>/wiki/{entity|concept|synthesis}/${slug}.md`
-- Update `<your-vault-path>/wiki/index.md` and `hot.md` per the wiki schema in `<your-vault-path>/CLAUDE.md`
+- Invoke `wiki-manage` skill in `ingest` mode for new sources, or write directly to `~/Documents/Wiki/wiki/{entity|concept|synthesis}/${slug}.md`
+- Update `~/Documents/Wiki/wiki/index.md` and `hot.md` per the wiki schema in `~/Documents/Wiki/CLAUDE.md`
 
 ### handoff
-- Append to `~/.claude/cache/session-hot/${cwd_slug}.md` under an `## Open` or `## Notes` section
+- Append one dated line (`- YYYY-MM-DD: <note>`) to `~/.claude/cache/session-hot/${cwd_slug}.notes.md` (same slug as the `SESSION HOT CACHE` file session start printed: cwd with `/`, `\` and `:` turned into `_`). Never write into `${cwd_slug}.md` itself: the Stop hook rebuilds that file every turn and copies the notes file into its `## Notes` section
 - This is for ephemeral session state only — facts that should survive to next session, not forever
 
 ### ask
@@ -236,8 +235,8 @@ The single source of truth for routing rules lives in this file as a JSON code b
       "route": {
         "system": "handoff",
         "writer": "session-stop.sh",
-        "path": "cache/session-hot/${cwd_slug}.md (L1) + handoffs/${cwd_slug}.md (L2)",
-        "reason": "Session-scoped only. Decays via handoff prune (14d) and session-hot rewrite."
+        "path": "cache/session-hot/${cwd_slug}.notes.md (copied into the L1 hot cache by session-stop.sh)",
+        "reason": "Session-scoped only. Decays via the 14d session-hot prune."
       }
     },
     {
@@ -284,5 +283,5 @@ The single source of truth for routing rules lives in this file as a JSON code b
 /remember mid-debug: the bug is in handoff parsing, file at line 42, blocked on JSON edge case
 → matches `session-state-or-todo` (in progress, blocker)
 → routes to: handoff
-→ appends to: cache/session-hot/${cwd_slug}.md
+→ appends to: cache/session-hot/${cwd_slug}.notes.md
 ```

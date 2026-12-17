@@ -10,8 +10,8 @@
 
 | Agent | Source pack | Stack relevance | Evidence (subagent-stats, all-time) |
 |---|---|---|---|
+| blind-reviewer | ATLAS (v10.71.3) | Read-only blind diff review (Read, Grep, Glob; no CLAUDE.md) for `skills/self-check` § Blind | replaces 82 `general-purpose` "Blind review" dispatches (2026-05-30 → 2026-11-27) |
 | cctools/aichat/session-searcher | cctools | Session-history search | 3 spawns |
-| cctools/workflow/ui-tester | cctools | UI verification | 0 — cctools bundle, safety-adjacent, kept |
 | compound-engineering/design/design-implementation-reviewer | compound-engineering | UI/design (core) | 0 — design lane kept |
 | compound-engineering/design/design-iterator | compound-engineering | UI/design (core) | 0 — design lane kept |
 | compound-engineering/research/best-practices-researcher | compound-engineering | Generic research | 1 spawn |
@@ -40,5 +40,6 @@
 | `skills/_archived/agents-parked/compound-engineering/` | dhh-rails-reviewer, kieran-rails-reviewer, kieran-python-reviewer, lint (Ruby/ERB), every-style-editor, ankane-readme-writer, schema-drift-detector, data-migration-expert, deployment-verification-agent, figma-design-sync (wrong stack / 0 spawns / figma plugin disabled) |
 | `skills/_archived/agents-parked/context-engineering-kit/` | fpf/sdd/code-review agent set (0 evidence) |
 | `skills/_archived/agents-parked/infra-showcase/` | 11 showcase agents (0 evidence) |
+| `skills/_archived/agents-parked/cctools/` | ui-tester (parked 2026-11-14: every tool it lists is `mcp__chrome-devtools__*`, a server not in `~/.claude.json`; 0 spawns; the capability router suggested it twice) |
 
 Plugin-provided agent types (feature-dev:*, code-simplifier:*, coderabbit:*, agent-sdk-dev:*) come and go with `enabledPlugins` in settings.json — they are not files in `agents/` and are out of this registry's scope.

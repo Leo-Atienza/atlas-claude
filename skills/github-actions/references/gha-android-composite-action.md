@@ -138,7 +138,7 @@ runs:
 
     - name: Upload artifact
       id: upload
-      uses: actions/upload-artifact@v4
+      uses: actions/upload-artifact@v7
       with:
         name: ${{ steps.names.outputs.artifact_name }}
         path: ${{ steps.build.outputs.apk_path }}

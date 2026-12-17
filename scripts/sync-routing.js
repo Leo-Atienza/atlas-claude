@@ -4,7 +4,7 @@
 // from the canonical JSON block embedded in commands/remember.md.
 //
 // remember.md is the single source of truth for routing logic. The YAML file
-// is a derived artifact, kept around for legacy callers (context-router skill,
+// is a derived artifact, kept around for legacy callers (the archived context-router skill,
 // older docs). Run this script after editing the JSON block in remember.md.
 //
 
@@ -99,7 +99,7 @@ function buildYaml(data) {
   out.push('# DO NOT HAND-EDIT. Edit the JSON block in commands/remember.md instead,');
   out.push('# then run: node ~/.claude/scripts/sync-routing.js');
   out.push('#');
-  out.push('# Read by /remember and the context-router skill. Each rule has a `match`');
+  out.push('# Read by /remember (commands/remember.md). Each rule has a `match`');
   out.push('# (regex patterns or content-type keywords) and a `route` (target system +');
   out.push('# suggested file/path). First match wins. Default route at the bottom.');
   out.push('');

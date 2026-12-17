@@ -149,7 +149,7 @@ The `scroll()` timeline (page progress rather than element visibility) is the fr
 @keyframes grow { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 ```
 
-Support (verified 2026-06): Chrome/Edge 115+, Safari 26+, Firefox flag-only — ~83% global. Always gate with `@supports` and write the base styles so content is FULLY visible without the animation. No-motion fallback, never blank: an element that starts at `opacity: 0` outside the gate is a broken page for one user in six.
+Support (re-checked 2026-11-14, MDN): Chrome/Edge 115+, Safari 26+, Firefox now shipping (Baseline "newly available" since Oct 2026); older releases still lack it. Always gate with `@supports` and write the base styles so content is FULLY visible without the animation. No-motion fallback, never blank: an element that starts at `opacity: 0` outside the gate is a broken page for one user in six.
 
 ## Technique: View Transitions
 
@@ -161,19 +161,19 @@ One owner per job. Two systems fighting over one element is the signature jank o
 
 | Layer | Owner | Job |
 |-------|-------|-----|
-| Smooth scroll base | Lenis (lenis-smooth-scroll skill, SK-048) | Momentum scrolling, synced to GSAP's ticker |
-| Sequenced scenes | GSAP ScrollTrigger (gsap-advanced, SK-044) | Pins, scrubbed timelines, multi-beat choreography |
+| Smooth scroll base | Lenis (gsap skill SK-042, `reference/lenis.md`) | Momentum scrolling, synced to GSAP's ticker |
+| Sequenced scenes | GSAP ScrollTrigger (gsap SK-042, `reference/scrolltrigger-and-react.md`) | Pins, scrubbed timelines, multi-beat choreography |
 | Cheap reveals | CSS scroll-driven animations | Entrances, parallax accents, progress bars |
 | 3D scenes | R3F (threejs skill) | `frameloop="never"`, ticked by the same loop |
 
 Rules:
 - **Below ~4 beats / one scene, vanilla sticky + progress math is the right tool** — do not add Lenis+GSAP by reflex; the stack earns its place at multi-scene orchestration.
 - **ONE driver per element.** An element is animated by ScrollTrigger OR a CSS timeline — never both.
-- **ONE rAF loop per page** — the SALA pattern; see gsap-advanced § orchestration. Lenis, ScrollTrigger, canvas draws, and R3F invalidations all tick from GSAP's ticker. A second loop means dropped frames and fighting schedulers.
-- Wire Lenis to GSAP exactly as the lenis-smooth-scroll skill prescribes — do not hand-roll the sync:
+- **ONE rAF loop per page** — the SALA pattern; see the gsap skill's `reference/scrolltrigger-and-react.md` § Orchestration. Lenis, ScrollTrigger, canvas draws, and R3F invalidations all tick from GSAP's ticker. A second loop means dropped frames and fighting schedulers.
+- Wire Lenis to GSAP exactly as the gsap skill's `reference/lenis.md` prescribes — do not hand-roll the sync:
 
 ```js
-const lenis = new Lenis();
+const lenis = new Lenis({ autoRaf: false }); // the GSAP ticker drives raf; Lenis v2 plans autoRaf: true, which would drive it twice
 lenis.on('scroll', ScrollTrigger.update);
 gsap.ticker.add((time) => lenis.raf(time * 1000));
 gsap.ticker.lagSmoothing(0);

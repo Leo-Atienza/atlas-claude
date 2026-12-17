@@ -28,12 +28,13 @@
 const fs = require('fs');
 const path = require('path');
 
-const HOME = require('os').homedir();
 // v8.0.0 (brain-consolidation): knowledge moved from ~/.claude/topics/ to the
 // Obsidian vault. The store is now the 5 engineering pages; _index.md is the
 // folder index (no "Total entries:" line → the total/breakdown checks stay
 // inert, leaving the uniqueness, valid-type, and per-page checks live).
-const TOPICS_DIR = path.join(HOME, 'Documents', 'Wiki', 'wiki', 'engineering');
+// KNOWLEDGE_VAULT_DIR: the same override knowledge-append.js honours, so a
+// rehearsal or the smoke test validates the copy it wrote to, not the real vault.
+const TOPICS_DIR = require('../hooks/lib/paths').engineeringDir();
 const DIRECTORY = path.join(TOPICS_DIR, '_index.md');
 const VALID_TYPES = new Set(['pattern', 'solution', 'error', 'preference', 'failure']);
 

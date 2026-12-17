@@ -15,6 +15,15 @@
  *   stale                updated/mtime older than 90 days             warning
  *   orphan               no incoming wikilink/md-link/index path ref  info
  *   unresolved-wikilinks body [[links]] with no page (per-page count) info
+ *   source-missing       local path in `sources:` not on disk         warning
+ *   source-changed       local sources no longer match `source_sha:`  warning
+ *
+ * Source drift (v10.4, idea from langchain-ai/openwiki): a page compiled from
+ * local files can record `source_sha:` (sha256 of its local sources, 12 hex).
+ * When a source is edited later, the page is flagged for a refresh instead of
+ * silently going stale. Stamp a page with: node scripts/wiki-lint.js --hash <page.md>
+ * (prints the value to write; the script still never edits). Pages without
+ * `source_sha:` are not drift-checked. URLs in `sources:` are ignored.
  *
  * Body wikilinks are deliberately aspirational in this vault (KNOWLEDGE-ids,
  * planned pages — see CLAUDE.md memory conventions), so they are informational,
@@ -30,9 +39,9 @@
 
 const fs = require('fs');
 const path = require('path');
-const os = require('os');
 
-const VAULT = path.join(os.homedir(), 'Documents', 'Wiki', 'wiki');
+// WIKI_LINT_VAULT overrides the vault path (fixture tests only) — resolved by hooks/lib/paths.js (F25).
+const VAULT = require('../hooks/lib/paths').vaultRoot();
 const STALE_DAYS = 90;
 // Output/transcript dirs — never linted, but their pages still resolve links.
 const SKIP_DIRS = new Set(['session-log', 'graph', 'graphify-out', 'TRASH']);
@@ -61,16 +70,41 @@ function stripCode(text) {
   return text.replace(/```[\s\S]*?```/g, '').replace(/`[^`\n]*`/g, '');
 }
 
+// v10.31 (audit F35): the shared CRLF-safe reader (hooks/lib/frontmatter.js). read() above
+// already normalised line endings, so this file was not the one dropping CRLF pages — the
+// local copy is replaced so there is one parser to fix next time. null = no front matter.
+const sharedFrontmatter = require('../hooks/lib/frontmatter').parseFrontmatter;
 function parseFrontmatter(text) {
-  if (!text.startsWith('---\n')) return null;
-  const end = text.indexOf('\n---', 4);
-  if (end === -1) return null;
-  const fm = {};
-  for (const line of text.slice(4, end).split('\n')) {
-    const m = line.match(/^([A-Za-z_][\w-]*):\s*(.*)$/);
-    if (m) fm[m[1]] = m[2].trim();
-  }
-  return fm;
+  const fm = sharedFrontmatter(text);
+  return fm.found ? fm.data : null;
+}
+
+// `sources:` → local paths, resolved against the Wiki root (raw/ sits beside wiki/).
+const WIKI_ROOT = path.dirname(VAULT);
+function localSources(fm) {
+  if (!fm || !fm.sources) return [];
+  let list;
+  try { list = JSON.parse(fm.sources); } catch (_) { list = [fm.sources.replace(/^["']|["']$/g, '')]; }
+  if (!Array.isArray(list)) list = [String(list)];
+  return list.filter(s => s && !/^[a-z]+:\/\//i.test(s)).map(s => path.resolve(WIKI_ROOT, s));
+}
+function sourceSha(files) {
+  const h = require('crypto').createHash('sha256');
+  for (const f of [...files].sort()) h.update(path.basename(f)).update('\0').update(fs.readFileSync(f)).update('\0');
+  return h.digest('hex').slice(0, 12);
+}
+
+const hashArg = process.argv.indexOf('--hash');
+if (hashArg !== -1) {
+  const target = process.argv[hashArg + 1];
+  const abs = target && (fs.existsSync(target) ? path.resolve(target) : path.join(VAULT, target));
+  if (!abs || !fs.existsSync(abs)) { console.error(`wiki-lint: --hash needs a page path (got ${target})`); process.exit(2); }
+  const srcs = localSources(parseFrontmatter(read(abs)));
+  const missing = srcs.filter(s => !fs.existsSync(s));
+  if (!srcs.length) { console.error('wiki-lint: page has no local `sources:` to hash'); process.exit(2); }
+  if (missing.length) { console.error(`wiki-lint: source missing: ${missing.join(', ')}`); process.exit(2); }
+  console.log(`source_sha: ${sourceSha(srcs)}`);
+  process.exit(0);
 }
 
 const allFiles = walk(VAULT, []);
@@ -177,6 +211,15 @@ for (const p of pages) {
   } else {
     const missing = ['title', 'type', 'updated'].filter(k => !(k in p.fm));
     if (missing.length) add('info', 'frontmatter-keys', p.rel, `missing: ${missing.join(', ')}`);
+
+    // Source drift
+    const srcs = localSources(p.fm);
+    const gone = srcs.filter(s => !fs.existsSync(s));
+    for (const s of gone) add('warning', 'source-missing', p.rel, `sources: ${path.relative(WIKI_ROOT, s).replace(/\\/g, '/')} not on disk`);
+    if (p.fm.source_sha && srcs.length && !gone.length) {
+      const now = sourceSha(srcs);
+      if (now !== p.fm.source_sha) add('warning', 'source-changed', p.rel, `sources edited since compile (source_sha ${p.fm.source_sha} → ${now}); re-read and refresh the page, then re-stamp`);
+    }
   }
 
   // Stale

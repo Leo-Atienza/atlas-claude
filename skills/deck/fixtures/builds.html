@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>deck: builds play when their slide opens</title>
+<meta name="deck-density" content="speaker">
+<link rel="stylesheet" href="../assets/runtime.css">
+<style>
+:root { --paper: #f3efe6; --ink: #16130f; --muted: #5f574c; --accent: #b93c0b; }
+.slide { background: var(--paper); color: var(--ink); font: 36px/1.35 "Segoe UI", system-ui, sans-serif; padding: 120px 140px; display: flex; flex-direction: column; }
+.slide h2, .slide p, .slide ul { margin: 0; }
+h2 { font: 700 72px/1.06 "Bahnschrift", "Segoe UI", sans-serif; max-width: 1560px; }
+.s-statement { justify-content: center; }
+.s-statement p { font: 600 88px/1.1 "Bahnschrift", "Segoe UI", sans-serif; max-width: 1580px; }
+.s-list { gap: 64px; }
+.s-list ul { padding-left: 44px; display: grid; gap: 28px; }
+.s-list li::marker { color: var(--accent); }
+
+/* Builds: the base style is the finished look; each item rises in from below.
+   The third item waits, so it needs fill-mode both to hold the from-state. */
+@keyframes rise { from { opacity: 0; translate: 0 24px; } }
+.s-statement p, .s-list li { animation: rise .6s ease both; }
+.s-list li:nth-child(2) { animation-delay: .3s; }
+.s-list li:nth-child(3) { animation-delay: 1.2s; }
+</style>
+</head>
+<body>
+<main class="deck">
+
+<section class="slide s-statement" data-slide-id="opening" data-layout="statement" data-takeaway="A build plays when its slide opens">
+  <p>A build plays when its slide opens, every time it opens.</p>
+  <aside class="notes">This slide animates on load. The list on the next slide must wait until it is shown.</aside>
+</section>
+
+<section class="slide s-list" data-slide-id="sequence" data-layout="list" data-takeaway="Each point arrives in the order it is spoken">
+  <h2>Each point arrives in the order it is spoken</h2>
+  <ul>
+    <li>The first point rises in</li>
+    <li>The second follows a beat later</li>
+    <li>The third waits for its cue</li>
+  </ul>
+  <aside class="notes">Three staggered items. Coming back to this slide replays them.</aside>
+</section>
+
+</main>
+<script src="../assets/runtime.js"></script>
+</body>
+</html>

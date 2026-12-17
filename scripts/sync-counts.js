@@ -32,8 +32,11 @@
  *
  * MODES
  *   (default)   write mode — sync the docs to the snapshot.
- *   --check     dry-run; exit 1 on any drift (doc value != snapshot) or anchor
+ *   --check     dry-run; exit 1 on drift (doc value != snapshot) or an anchor
  *               miss; writes nothing. Used by the weekly-validator-sweep task.
+ *               Knowledge counts (anchors E and F) move with every vault append,
+ *               so a doc behind on them is reported as `stale` (a warning, exit
+ *               0) until the next write-back; every other count is hard drift.
  *   --regen     run system-snapshot.js first, then sync (for standalone use).
  *   --json      emit a machine-readable summary to stdout.
  *
@@ -111,11 +114,14 @@ if (!REGEN) {
 const sv = snap.skills && snap.skills.from_validator;
 const A = sv && sv.active_directory;                                   // active skills (canonical)
 const B = sv && sv.filesystem_unlimited && sv.filesystem_unlimited.total; // fs total incl. packs+symlinks
-const C = snap.hooks_dir && snap.hooks_dir.total;                      // active .js hooks
+// C: ACTIVE hooks — validator semantics (excludes lib*.js / *.test.js / *.bak), per the
+// [10.10.0] decision that doc surfaces report active hooks, not raw files. The raw
+// name-count stays at snap.hooks_dir.total (every file, tests and lib included) — never anchor to it.
+const C = snap.hooks_validation && snap.hooks_validation.counts && snap.hooks_validation.counts.hooks;
 const D = snap.commands && snap.commands.counts && snap.commands.counts.fs_commands; // commands w/ subdirs
-const E = snap.knowledge && snap.knowledge.counts && snap.knowledge.counts.actual_total; // knowledge entries
+const E = (snap.knowledge && snap.knowledge.counts && snap.knowledge.counts.actual_total) || 0; // knowledge entries
 const byType = (snap.knowledge && snap.knowledge.counts && snap.knowledge.counts.by_type) || {};
-const Fp = byType.pattern, Fs = byType.solution, Fe = byType.error, Fpr = byType.preference, Ff = byType.failure;
+const [Fp, Fs, Fe, Fpr, Ff] = ['pattern', 'solution', 'error', 'preference', 'failure'].map((t) => byType[t] || 0);
 const G = snap.scheduled_tasks && snap.scheduled_tasks.count;         // scheduled-task fs dirs
 
 // Every needed field must be a non-negative integer, else the snapshot is
@@ -174,7 +180,7 @@ const TARGETS = [
       { label: 'A skills box (== validator readme_box)',   pattern: '\\b(\\d+)\\s+Skills\\s*·', value: A },
       { label: 'A skills prose (== validator readme_prose)', pattern: '\\bthe\\s+(\\d+)\\s+active skills\\b', value: A },
       { label: 'A skills tree (== validator readme_tree)',  pattern: '\\b(\\d+)\\s+active skill entries\\b', value: A },
-      { label: 'C hooks badge',        pattern: 'badge/hooks-(\\d+)-', value: C },
+      { label: 'C hooks badge',        pattern: 'badge/hooks-(\\d+)_active', value: C },
       { label: 'C hooks box',          pattern: '(\\d+)\\s+Hooks\\s+·', value: C },
       { label: 'D commands badge',     pattern: 'badge/commands-(\\d+)-', value: D },
       { label: 'D commands prose',     pattern: 'or\\s+(\\d+)\\s+commands', value: D },
@@ -204,7 +210,8 @@ function applyAnchor(text, pattern, newVal) {
 }
 
 // ── 5. Process every target ─────────────────────────────────────────────────
-const report = { mode: CHECK ? 'check' : 'write', date: TODAY, files: [], changes: [], drift: [], misses: [], wrote: [] };
+const VOLATILE = /^(E knowledge|F )/;   // knowledge total + per-type counts
+const report = { mode: CHECK ? 'check' : 'write', date: TODAY, files: [], changes: [], drift: [], stale: [], misses: [], wrote: [] };
 
 for (const target of TARGETS) {
   const fp = path.join(ROOT, target.file);
@@ -223,7 +230,8 @@ for (const target of TARGETS) {
       report.misses.push({ file: target.file, anchor: a.label, detail: `matched ${res.count}× (expected 1)`, pattern: a.pattern });
     } else if (res.status === 'changed') {
       // In --check the value differs from the snapshot → drift. In write mode → a change to apply.
-      (CHECK ? report.drift : report.changes).push({ file: target.file, anchor: a.label, from: res.from, to: res.to });
+      const row = { file: target.file, anchor: a.label, from: res.from, to: res.to };
+      (!CHECK ? report.changes : VOLATILE.test(a.label) ? report.stale : report.drift).push(row);
       text = res.text;
     }
     // 'insync' → nothing to record
@@ -238,7 +246,7 @@ for (const target of TARGETS) {
       if (res.status === 'miss') {
         report.misses.push({ file: target.file, anchor: d.label, detail: `matched ${res.count}× (expected 1)`, pattern: d.pattern });
       } else if (res.status === 'changed') {
-        report.changes.push({ file: target.file, anchor: d.label, from: res.from, to: res.to });
+        if (!CHECK) report.changes.push({ file: target.file, anchor: d.label, from: res.from, to: res.to });   // a dry run changes no date
         text = res.text;
       }
     }
@@ -260,10 +268,15 @@ const hasMiss = report.misses.length > 0;
 
 if (JSON_OUT) {
   report.ok = !hasMiss && (CHECK ? report.drift.length === 0 : true);
+  if (report.stale.length) report.warnings = report.stale.length;   // system-doctor counts a truthy `warnings`
   process.stdout.write(JSON.stringify(report, null, 2) + '\n');
 } else if (CHECK) {
+  if (report.stale.length) {
+    console.log(`⚠ STALE: ${report.stale.length} knowledge count(s) behind the vault (normal after a vault append; \`node scripts/sync-counts.js\` writes them back):`);
+    for (const d of report.stale) console.log(`    ${d.file}: ${d.anchor}  ${d.from} → ${d.to}`);
+  }
   if (report.drift.length === 0 && !hasMiss) {
-    console.log('✓ sync-counts --check: all doc counts in sync with the snapshot.');
+    console.log(report.stale.length ? '✓ sync-counts --check: every other doc count is in sync with the snapshot.' : '✓ sync-counts --check: all doc counts in sync with the snapshot.');
   } else {
     if (report.drift.length) {
       console.error(`✗ DRIFT: ${report.drift.length} doc count(s) disagree with the snapshot:`);

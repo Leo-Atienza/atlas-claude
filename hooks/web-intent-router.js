@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 /**
- * web-intent-router.js — UserPromptSubmit hook.
+ * web-intent-router.js — UserPromptSubmit module (runs inside prompt-router.js
+ * since v10.14; standalone entry kept for direct invocation and tests).
  *
- * Fires when the user ASKS for a website (his two natural-language doors, per CLAUDE.md
- * "Web work has TWO natural-language doors" — he says "create a website" or
+ * Fires when the user ASKS for a website (two natural-language doors, per CLAUDE.md
+ * "Web work has TWO natural-language doors" — they say "create a website" or
  * "upgrade/improve this website", never a slash command). Injects a short signpost
  * naming the right door + the brain that routes the tools.
  *
@@ -82,23 +83,28 @@ function classify(prompt) {
 const SIGNPOST = {
   new: [
     'WEB BUILD (new site). Door: `commands/new-web.md` — scaffold + tokens + the design consultation, then `/impeccable craft`.',
-    'Brain routes the rest: `<your-vault-path>/wiki/web-dev/capability-map.md` (which tool when) + `stack.md` (current pins). Effects/components: `react-bits-catalog.md`, `ui-ux-catalog` (SK-133), and the motion ladder before any JS animation lib.',
+    'Brain routes the rest: `~/Documents/Wiki/wiki/web-dev/capability-map.md` (which tool when) + `stack.md` (current pins). Effects/components: `react-bits-catalog.md`, the impeccable design catalog `skills/impeccable/reference/catalog/` (ex SK-133), and the motion ladder before any JS animation lib.',
     'Scale to the task — the brain and the ask decide how much of this fires.',
   ].join('\n'),
   existing: [
     'WEB BUILD (existing site). Door: read `.impeccable.md` + `wiki/web-dev/cook-log.md` first, then classify the ask (visual / feature / smoothness) and retrofit any missing gate baseline proportionally.',
-    'Brain routes the rest: `<your-vault-path>/wiki/web-dev/capability-map.md` (which tool when). Design reference in play -> `/design-check` before coding.',
+    'Brain routes the rest: `~/Documents/Wiki/wiki/web-dev/capability-map.md` (which tool when). Design reference in play -> `/design-check` before coding.',
     'Scale to the task — the brain and the ask decide how much of this fires.',
   ].join('\n'),
 };
 
+/** prompt-router contract: { context: signpost } when a door matches, else null. */
+function run(data) {
+  const door = classify(data?.prompt || data?.message || '');
+  return door ? { context: SIGNPOST[door] } : null;
+}
+
 function main() {
   if (!isHookEnabled('web-intent-router')) process.exit(0);
   readStdin((data) => {
-    const prompt = data?.prompt || data?.message || '';
-    const door = classify(prompt);
-    if (!door) process.exit(0);
-    injectContext(SIGNPOST[door], 'UserPromptSubmit');
+    const result = run(data);
+    if (!result) process.exit(0);
+    injectContext(result.context, 'UserPromptSubmit');
   });
 }
 
@@ -108,4 +114,4 @@ if (require.main === module) {
   try { main(); } catch { process.exit(0); }
 }
 
-module.exports = { classify };
+module.exports = { classify, run, SIGNPOST };

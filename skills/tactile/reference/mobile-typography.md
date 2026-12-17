@@ -10,7 +10,7 @@ Every screen runs on exactly three roles. Not three *fonts* — three *roles*, e
 - **Body** — paragraphs, list rows, descriptions. Body-grade face, 400 for UI body, 300 only for genuinely long prose.
 - **Label** — eyebrows, captions, tab text, metadata. Uppercase, small, wide-tracked. Reads as a newspaper section label, not a shout.
 
-**Max three sizes per screen.** A fourth size is the single most common typography tell. When you feel the urge to add one, you actually want a different *weight* or a different *color* at an existing size. Hierarchy comes from weight + color, never from a four-rung font ladder (`AR-T16` fails ≥4 distinct `fontSize` values on one screen). This is item 2 of the loaded **mobile-app-design (SK-126)** `CHECKLIST.md` — don't re-derive it, walk that list when reviewing.
+**Max three sizes per screen.** A fourth size is the single most common typography tell. When you feel the urge to add one, you actually want a different *weight* or a different *color* at an existing size. Hierarchy comes from weight + color, never from a four-rung font ladder (`AR-T16` fails ≥4 distinct `fontSize` values on one screen). This is item 2 of the loaded [review-checklist.md](review-checklist.md) — don't re-derive it, walk that list when reviewing.
 
 DON'T set sizes within 1.25× of each other — that flat ladder reads as "no hierarchy was designed." A real scale jumps: 13 → 17 → 34, not 15 → 16 → 18.
 
@@ -34,7 +34,7 @@ export const type = {
 Notes that matter:
 - **Negative tracking scales with size.** Big display text wants `-0.3` to `-0.5`; body wants `0`; labels want *positive* (`+1.4`). Tight tracking on a 12px label closes the letters into mud.
 - **`lineHeight` is part of the token, not an afterthought.** Body at 16/24 (1.5×) breathes; display at 34/38 (1.12×) sits tight on purpose.
-- **Light (300) is for long prose only.** Never a 12px label in Light — it reads washed-out and thin at small sizes. Use 400+ for anything short. (CHECKLIST.md item 6.)
+- **Light (300) is for long prose only.** Never a 12px label in Light — it reads washed-out and thin at small sizes. Use 400+ for anything short. (review-checklist.md item 6.)
 
 Hierarchy via weight + color on the *same* size:
 
@@ -70,7 +70,7 @@ Labels are the most-botched tier. The spec:
 <Text style={type.label}>Today's intake</Text>   // → TODAY'S INTAKE, 12px, +1.4 tracked
 ```
 
-CHECKLIST.md item 7 is the review version of this. `AR-T17`'s sub-14px check explicitly *excludes* the 11–12px uppercase label — confirm a flagged small size is body, not a label, before "fixing" it.
+review-checklist.md item 7 is the review version of this. `AR-T17`'s sub-14px check explicitly *excludes* the 11–12px uppercase label — confirm a flagged small size is body, not a label, before "fixing" it.
 
 ## Dynamic Type & `allowFontScaling` discipline
 
@@ -91,7 +91,7 @@ Body text must honor the system font-size setting. Users bump it for a reason (e
 </Text>
 ```
 
-`adjustsFontSizeToFit` + `minimumFontScale={0.85}` shrinks the glyphs to stay on one line down to 85% — the value stays readable and the ring stays intact, while still respecting accessibility for everything else. Reach for this *instead of* `allowFontScaling={false}`, not alongside it. CHECKLIST.md item 22 codifies this hero-numeric exception.
+`adjustsFontSizeToFit` + `minimumFontScale={0.85}` shrinks the glyphs to stay on one line down to 85% — the value stays readable and the ring stays intact, while still respecting accessibility for everything else. Reach for this *instead of* `allowFontScaling={false}`, not alongside it. review-checklist.md item 22 codifies this hero-numeric exception.
 
 If your layout breaks under Dynamic Type at the largest setting, that's a layout bug, not a reason to disable scaling — fix the container (wrap, scroll, or `adjustsFontSizeToFit`).
 
@@ -144,11 +144,11 @@ Why both pieces:
 - `preventAutoHideAsync()` / `hideAsync()` from `expo-splash-screen` keeps the *native* splash on screen during that gap, so the user sees the splash, not a blank frame.
 - Gate on `error` too, or a missing/renamed font hangs you on the splash forever. Failing open (render with the fallback) beats a frozen launch.
 
-CHECKLIST.md (typography section) and `AR-T15`/`AR-T14` all assume the fonts actually loaded — a flash means the gate is missing.
+review-checklist.md (typography section) and `AR-T15`/`AR-T14` all assume the fonts actually loaded — a flash means the gate is missing.
 
 ## See also
 
 - [mobile-color.md](mobile-color.md) — weight + color is half of hierarchy; the color half lives here (`AR-T05`–`AR-T09`).
 - [mobile-spacing.md](mobile-spacing.md) — type tier spacing and visual rhythm (`AR-T10`–`AR-T13`).
 - SKILL.md `<font_selection_procedure>` — run before naming any font. Not repeated here on purpose.
-- **mobile-app-design (SK-126)** `CHECKLIST.md` items 5–7 (typography) and `RN_PITFALLS.md` #8, #11.
+- [review-checklist.md](review-checklist.md) items 5–7 (typography) and [rn-translation-traps.md](rn-translation-traps.md) #8, #11.

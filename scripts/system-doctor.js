@@ -56,6 +56,12 @@ function runValidator(v) {
   };
 }
 
+function cliSummary(s) {
+  const versions = `installed ${s.installed ?? 'unknown'}, ${s.channel} ${s.latest ?? 'unknown'}`;
+  const note = s.reason || { behind: "updating is the user's step", ahead: 'the channel no longer serves this build' }[s.status];
+  return `${s.status}: ${versions}${note ? ` (${note})` : ''}`;
+}
+
 function summaryLine(r) {
   if (!r.summary) return r.ok ? 'clean' : `exit ${r.exitCode}`;
   const s = r.summary;
@@ -71,15 +77,42 @@ function summaryLine(r) {
   if (r.id === 'references')           return `broken=${s.counts?.broken ?? '?'}/${s.counts?.checked ?? '?'}`;
   if (r.id === 'systems')             return s.skipped ? 'skipped (no systems/)' : `systems=${s.counts?.active ?? '?'}/${s.counts?.systems ?? '?'} dangling=${s.counts?.dangling_refs ?? '?'} drift=${s.counts?.registry_drift ?? '?'}`;
   if (r.id === 'brain-coverage')      return s.skipped ? 'skipped (no vault)' : `unreachable=${s.counts?.unreachable ?? '?'}/${s.counts?.assets ?? '?'} brains=${s.counts?.brains ?? '?'} allowlisted=${s.counts?.allowlisted ?? '?'}`;
+  if (r.id === 'proposals')           return s.skipped ? 'skipped (no proposals/)' : `stale-approved=${s.counts?.stale_approved ?? '?'}/${s.counts?.parsed ?? '?'} expiring=${s.counts?.expiring_approved ?? '?'} stale-open=${s.counts?.stale_open ?? '?'}`;
+  if (r.id === 'capabilities')        return `missing=${s.counts?.missing ?? '?'}/${s.counts?.checked ?? '?'}${s.counts?.missing ? ' — ' + (s.missing || []).map(m => m.name).join(', ') : ''}`;
+  if (r.id === 'cli-version')         return cliSummary(s);
+  if (r.id === 'sync-counts')         return `drift=${(s.drift || []).length} misses=${(s.misses || []).length} stale-knowledge-counts=${(s.stale || []).length}`;
   return r.ok ? 'ok' : 'fail';
+}
+
+/** 'behind' | 'ahead' | 'unknown' for the CLI version row (it is green only when current), else null. */
+function cliState(r) {
+  if (r.id !== 'cli-version' || !r.ok || r.summary?.status === 'current') return null;
+  return r.summary?.status ?? 'unknown';
+}
+
+/** The mark in the Status column. */
+function statusCell(r) {
+  if (cliState(r)) return `⚠ ${cliState(r)}`;
+  return r.ok ? '✓' : (r.error ? '⚠ error' : '✗');
+}
+
+function tally(results) {
+  const failures = results.filter(r => !r.ok);
+  const warnings = results.filter(r => r.ok && r.summary?.warnings);
+  return { failures, warnings, exitOk: failures.length === 0 && (!STRICT || warnings.length === 0) };
+}
+
+/** The header line above the table. */
+function statusLine(results) {
+  const { failures, warnings, exitOk } = tally(results);
+  // "All green" allows warnings (behind is one), but not a check that could not run.
+  const green = results.some(r => cliState(r) === 'unknown') ? '⚠ no drift, CLI version unknown' : '✓ all green';
+  return `**Status:** ${exitOk ? green : '✗ drift detected'}  ·  ${failures.length} failures, ${warnings.length} warnings, ${results.length} validators`;
 }
 
 function main() {
   const results = VALIDATORS.map(runValidator);
-  const failures = results.filter(r => !r.ok);
-  const warnings = results.filter(r => r.ok && r.summary?.warnings);
-
-  const exitOk = failures.length === 0 && (!STRICT || warnings.length === 0);
+  const { failures, warnings, exitOk } = tally(results);
 
   if (JSON_OUT) {
     process.stdout.write(JSON.stringify({
@@ -96,14 +129,13 @@ function main() {
   const lines = [
     `# /system-doctor — ${new Date().toISOString().slice(0, 19).replace('T', ' ')}`,
     '',
-    `**Status:** ${exitOk ? '✓ all green' : '✗ drift detected'}  ·  ${failures.length} failures, ${warnings.length} warnings, ${results.length} validators`,
+    statusLine(results),
     '',
     '| Validator | Status | Summary |',
     '|---|---|---|',
   ];
   for (const r of results) {
-    const status = r.ok ? '✓' : (r.error ? '⚠ error' : '✗');
-    lines.push(`| \`${r.id}\` | ${status} | ${r.error ? r.error.slice(0, 80) : summaryLine(r)} |`);
+    lines.push(`| \`${r.id}\` | ${statusCell(r)} | ${r.error ? r.error.slice(0, 80) : summaryLine(r)} |`);
   }
   if (failures.length) {
     lines.push('');
@@ -116,4 +148,6 @@ function main() {
   process.exit(exitOk ? 0 : 1);
 }
 
-main();
+module.exports = { statusCell, statusLine, summaryLine };
+
+if (require.main === module) main();

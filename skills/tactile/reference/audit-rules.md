@@ -2,15 +2,15 @@
 
 Purpose: a deterministic, mechanical detector sweep run on mobile UI code before it is ever shown.
 Run it at **craft Step 4a** (immediately after the Step 4 build, before presenting anything). Also
-the mechanical pre-pass that pairs with **mobile-app-design (SK-126)** review, **design-check
+the mechanical pre-pass that pairs with the manual review ([review-checklist.md](review-checklist.md)), **design-check
 (SK-127)**, and **ship-verify (SK-128)**. **Zero hits on BLOCK rules are required before
 presenting.** ADVISORY hits must be fixed or explicitly justified in the delivery notes.
 
-Rules synthesized from the user's `mobile-app-design` (SK-126) — `RN_PITFALLS.md`, `CHECKLIST.md`, the
+Rules synthesized from the user's former `mobile-app-design` skill (now [rn-translation-traps.md](rn-translation-traps.md), [review-checklist.md](review-checklist.md), the
 8-rule model — and the `impeccable` audit-rules format (Apache 2.0). Full ledger: ../NOTICE.md
 
-**True rule count: 31** (`AR-T01`..`AR-T31`, no gaps). Most carry a deterministic grep pattern
-(Grep sheet below); **11 need visual/runtime confirmation** on a rendered device frame (Visual-judgment
+**True rule count: 33** (`AR-T01`..`AR-T33`, no gaps; AR-T32/33, the Liquid Glass checks, sit in section E beside the other glass rules, v10.22). Most carry a deterministic grep pattern
+(Grep sheet below); **12 need visual/runtime confirmation** on a rendered device frame (Visual-judgment
 subset below) — several appear in both, because a grep harvests candidates that the eye confirms.
 IDs use the **`AR-T##`** prefix (T = tactile) to avoid collision
 with impeccable's web `AR-##`. Severity: **BLOCK** = must be zero before presenting; **ADVISORY** =
@@ -85,6 +85,10 @@ rules harvest candidates that a final visual pass confirms on a rendered device 
   Fix: add the missing layers, or don't use glass here.
 - **AR-T26** `platform-asymmetric-blur-missing` ADVISORY — a single `intensity` literal with no `Platform.select` (Android needs higher intensity).
   Fix: `intensity={Platform.select({ ios: 28, android: 18 })}` (cards) / higher for bars.
+- **AR-T32** `glass-no-reduce-transparency` ADVISORY (v10.22) — a file renders a `BlurView` and never reads iOS Reduce Transparency, so the glass stays translucent for users who turned it off.
+  Fix: `AccessibilityInfo.isReduceTransparencyEnabled()` plus the `reduceTransparencyChanged` listener; when on, render the opaque tinted fill instead of the blur (glass-and-depth.md).
+- **AR-T33** `glass-on-content` ADVISORY (eyes, v10.22) — glass on content (list rows, feed cards, form fields) instead of the layer that floats over it (bars, tab bar, sheets, menus). Apple's Liquid Glass and this skill's "When NOT to glass" agree: content is opaque.
+  Fix: opaque card + soft ambient shadow; keep glass for chrome and overlays.
 
 ## F — Safe area & device
 
@@ -158,6 +162,7 @@ M "position\s*:\s*['\"]fixed['\"]"                                 # AR-T23 use 
 M 'radial-gradient|conic-gradient'                                # AR-T24 fake mesh / react-native-svg
 M '\bBlurView\b'                                                   # AR-T25 harvest — confirm tinted fill + 0.5px border + soft shadow present
 M 'intensity\s*=\s*\{?\s*\d+\s*\}?'                                # AR-T26 fail if no Platform.select around the blur intensity
+M -l -U -P --multiline-dotall '\A(?!.*reduceTransparency|.*ReduceTransparency).*\bBlurView\b'   # AR-T32 files with a BlurView that never read Reduce Transparency
 
 # F — Safe area & device
 M -U "SafeAreaView[\s\S]{0,80}from\s*['\"]react-native['\"]"       # AR-T27 deprecated import (-U: the named-import list may wrap across lines — without -U a wrapped import is a false-clean)
@@ -184,6 +189,7 @@ These rules have no faithful static pattern — verify them by eye or on a rende
 - **AR-T19** missing-numberoflines — confirm the `Text` renders user content of unknown length.
 - **AR-T21** untinted-flat-shadow — a taste call on whether hero CTAs want a tinted lift.
 - **AR-T25** incomplete-glass-card — confirm all three glass layers are present on the rendered card.
+- **AR-T33** glass-on-content — screenshot the screen and name each glass surface: bar, tab bar, sheet or menu passes; a row or a card fails.
 - **AR-T28** no-safe-area-handling — per top-level screen; confirm content clears the notch + home indicator.
 
 Additionally, these grep-harvested rules need a manual confirmation step after a hit:

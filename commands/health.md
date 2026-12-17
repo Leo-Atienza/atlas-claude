@@ -17,7 +17,7 @@ Run a comprehensive health check on the Claude system. Report findings clearly w
 
 ## 0. Automated Validators
 
-**Integrity scoreboard (canonical) — run first.** Registry/hook/skill-count/knowledge/reference integrity is owned by `/system-doctor` (the 11 `validate-*.js` validators it aggregates). Don't re-derive these by hand — run the scoreboard and use its per-validator rows for sections 1–3 below:
+**Integrity scoreboard (canonical) — run first.** Registry/hook/skill-count/knowledge/reference integrity is owned by `/system-doctor` (every `validate-*.js` validator in the `scripts/lib/validators.js` manifest). Don't re-derive these by hand — run the scoreboard and use its per-validator rows for sections 1–3 below:
 
 ```bash
 node ~/.claude/scripts/system-doctor.js
@@ -64,10 +64,10 @@ Check engineering vault file presence and entry counts:
 
 ```bash
 # Vault engineering files (v8.0.0)
-ls <your-vault-path>/wiki/engineering/{patterns,solutions,errors,preferences,failures}.md 2>/dev/null
+ls ~/Documents/Wiki/wiki/engineering/{patterns,solutions,errors,preferences,failures}.md 2>/dev/null
 echo ""
 # Count KNOWLEDGE-NNN entries per file
-grep -c "^## KNOWLEDGE-" <your-vault-path>/wiki/engineering/*.md 2>/dev/null
+grep -c "^## KNOWLEDGE-" ~/Documents/Wiki/wiki/engineering/*.md 2>/dev/null
 ```
 
 **Cross-check**: Verify all 5 monolithic engineering files exist; `_index.md` is auto-regenerable by `wiki-manage`.
@@ -75,9 +75,8 @@ grep -c "^## KNOWLEDGE-" <your-vault-path>/wiki/engineering/*.md 2>/dev/null
 ## 4. Vault Health
 
 ```bash
-test -f <your-vault-path>/wiki/personal/profile.md && echo "OK: profile.md exists" || echo "MISSING: profile.md"
-test -f <your-vault-path>/wiki/personal/system-overview.md && echo "OK: system-overview.md exists" || echo "MISSING: system-overview.md"
-test -f ~/.claude/.pending-reflection && echo "PENDING: Reflection missed" || echo "OK: No pending reflections"
+test -f ~/Documents/Wiki/wiki/personal/profile.md && echo "OK: profile.md exists" || echo "MISSING: profile.md"
+test -f ~/Documents/Wiki/wiki/personal/system-overview.md && echo "OK: system-overview.md exists" || echo "MISSING: system-overview.md"
 # Vault git must be local-only
 ( cd ~/Documents/Wiki && git remote -v ) | grep -q . && echo "WARN: vault has a remote — must be local-only" || echo "OK: vault has no remote"
 ```
@@ -126,11 +125,11 @@ Read `~/.claude/settings.json` and report enabled vs disabled plugins.
 Use the validator's `knowledge` output for staleness. Also count by category:
 
 ```bash
-echo "Patterns:";          grep -c "^## KNOWLEDGE-" <your-vault-path>/wiki/engineering/patterns.md 2>/dev/null
-echo "Solutions:";         grep -c "^## KNOWLEDGE-" <your-vault-path>/wiki/engineering/solutions.md 2>/dev/null
-echo "Errors:";            grep -c "^## KNOWLEDGE-" <your-vault-path>/wiki/engineering/errors.md 2>/dev/null
-echo "Preferences:";       grep -c "^## KNOWLEDGE-" <your-vault-path>/wiki/engineering/preferences.md 2>/dev/null
-echo "Failures:";          grep -c "^## KNOWLEDGE-" <your-vault-path>/wiki/engineering/failures.md 2>/dev/null
+echo "Patterns:";          grep -c "^## KNOWLEDGE-" ~/Documents/Wiki/wiki/engineering/patterns.md 2>/dev/null
+echo "Solutions:";         grep -c "^## KNOWLEDGE-" ~/Documents/Wiki/wiki/engineering/solutions.md 2>/dev/null
+echo "Errors:";            grep -c "^## KNOWLEDGE-" ~/Documents/Wiki/wiki/engineering/errors.md 2>/dev/null
+echo "Preferences:";       grep -c "^## KNOWLEDGE-" ~/Documents/Wiki/wiki/engineering/preferences.md 2>/dev/null
+echo "Failures:";          grep -c "^## KNOWLEDGE-" ~/Documents/Wiki/wiki/engineering/failures.md 2>/dev/null
 ```
 
 For stale entries (>90 days old per the `**Date**` line inside each H2 entry): ask the user if each is still relevant. If yes, update the `**Date**` line in place. If no, delete the H2 entry from its `<type>.md`.
@@ -188,7 +187,7 @@ Update `last_checked` dates in VERSION-MANIFEST.json to today for all checked en
 
 ```bash
 # Failure count since last rotation (the log is size-rotated at 500KB, NOT time-windowed —
-# do not read this as a 7-day figure; for weekly trends use cache/tool-health.json)
+# do not read this as a 7-day figure; for weekly trends use logs/tool-health.json)
 wc -l ~/.claude/logs/tool-failures.jsonl 2>/dev/null || echo "0 (no log file)"
 
 # Top failing tools
@@ -233,7 +232,7 @@ Read `~/.claude/cache/system-ground-truth.json` and pull each validator-backed c
 |-----------------------|----------------|
 | Skills (in ACTIVE-DIRECTORY) — **canonical** | `.skills.from_validator.active_directory` |
 | Skills (filesystem total incl. packs + symlinks) | `.skills.from_validator.filesystem_unlimited.total` |
-| Hooks (active .js) | `.hooks_dir.total` (== `.hooks_validation.counts.hooks`) |
+| Hooks (active .js) | `.hooks_validation.counts.hooks` (registered hooks; `.hooks_dir.total` also counts lib and test files, so it runs higher) |
 | Commands (with subdirs, excl. `_deprecated`) | `.commands.counts.fs_commands` |
 | Knowledge entries (vault `engineering/`) | `.knowledge.counts.actual_total` |
 | Knowledge Breakdown (per type) | `.knowledge.counts.by_type.{pattern,solution,error,preference,failure}` |
@@ -247,9 +246,9 @@ Read `~/.claude/cache/system-ground-truth.json` and pull each validator-backed c
 ```bash
 TOP_CMDS=$(ls ~/.claude/commands/*.md 2>/dev/null | wc -l)          # top-level only; snapshot's fs_commands is recursive
 SH_PY_HOOKS=$(ls ~/.claude/hooks/*.sh ~/.claude/hooks/*.py 2>/dev/null | wc -l)
-AGENTS=$(ls ~/.claude/agents/*.md 2>/dev/null | wc -l)             # top-level custom; the "incl. packs" row is hand-maintained
-RULES=$(ls ~/.claude/skills/RULES-*.md 2>/dev/null | wc -l)        # rules live in skills/, NOT ~/.claude/rules/
-VAULT_PERSONAL=$(find <your-vault-path>/wiki/personal/ -name "*.md" 2>/dev/null | wc -l)
+AGENTS=$(find ~/.claude/agents -mindepth 2 -name "*.md" 2>/dev/null | wc -l)   # agent files under the pack dirs; agents/AGENTS.md is the registry, not an agent
+RULES=$(ls ~/.claude/skills/RULES-*.md ~/.claude/rules/RULES-*.md 2>/dev/null | wc -l)  # on-demand rules in skills/, path-scoped ones in rules/ (v10.22)
+VAULT_PERSONAL=$(find ~/Documents/Wiki/wiki/personal/ -name "*.md" 2>/dev/null | wc -l)
 CLI_VER=$(cat ~/.claude/.claude-code-version 2>/dev/null || echo "unknown")
 echo "top-cmds: $TOP_CMDS | sh+py hooks: $SH_PY_HOOKS | agents: $AGENTS | rules: $RULES | vault personal: $VAULT_PERSONAL | cli: $CLI_VER"
 ```

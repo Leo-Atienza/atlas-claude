@@ -11,7 +11,7 @@ skills:
   # v10: SK-011 (mcp-builder → anthropic-skills symlink), SK-039 + SK-077 (→ Workflow tool / council, CLAUDE.md two lanes) archived
 preferred_mcp:
   - MCP_DOCKER
-  - context-mode
+  # context-mode disabled 2026-11-05 (10.29 F14, ~/.claude.json _disabledMcpServers)
   - obsidian
 commands: [observe, system-doctor, recall, health]
 agents: []
@@ -29,7 +29,7 @@ detect:
 
 While this system is active:
 
-- **Audit protocol is law** (CLAUDE.md "Auditing the ATLAS system itself"): `node scripts/system-snapshot.js` → read `cache/system-ground-truth.json` → `node scripts/system-doctor.js`. Never re-derive counts via grep when the snapshot is fresh.
+- **Audit protocol is law** (skills/RULES-OPERATIONS.md § Auditing the ATLAS system itself): `node scripts/system-snapshot.js` → read `cache/system-ground-truth.json` → `node scripts/system-doctor.js`. Never re-derive counts via grep when the snapshot is fresh.
 - **Before changing hooks/skills/settings**: review the atlas knowledge view — run `node scripts/knowledge-view.js atlas` for the patterns/errors/solutions about THIS system (errors first). Use the live command rather than a cached file so the count never drifts (the old static `cache/knowledge-view-atlas.md` was never generated for this domain).
 - **After infrastructure changes** (Auto-System-Docs): update ARCHITECTURE.md + hooks/README.md + INSTALLED.md as part of Deliver, then re-run the snapshot.
 - **Hook changes**: fail-open + profile-gated via `isHookEnabled` (hooks/lib.js); slugs via `hooks/lib/slug.js` — never hand-computed.

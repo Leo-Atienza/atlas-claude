@@ -1,0 +1,35 @@
+{
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["status", "summary", "counts", "failures", "next_step"],
+  "properties": {
+    "status": { "type": "string", "enum": ["pass", "fail", "error", "unknown"] },
+    "summary": { "type": "string" },
+    "counts": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["passed", "failed", "errors", "warnings"],
+      "properties": {
+        "passed": { "type": "integer" },
+        "failed": { "type": "integer" },
+        "errors": { "type": "integer" },
+        "warnings": { "type": "integer" }
+      }
+    },
+    "failures": {
+      "type": "array",
+      "maxItems": 10,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["file", "line", "message"],
+        "properties": {
+          "file": { "type": "string" },
+          "line": { "type": "string" },
+          "message": { "type": "string" }
+        }
+      }
+    },
+    "next_step": { "type": "string" }
+  }
+}

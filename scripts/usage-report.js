@@ -26,9 +26,10 @@
  *     - skills with ZERO fused evidence (no invocation, no slash, no SKILL.md
  *       read) whose SKILL.md is >60d old            → archive proposal
  *     - enabled plugins with zero ledger evidence   → disable proposal
+ *     - skills that drew 3+ denials or corrections in 14 days → rewrite proposal (v10.22)
  *   Caps at 3 proposals per run (governance ladder: inventory.propose_disposition,
  *   level 1). Skips: declined targets, CLAUDE.md-mandated gates, upstream-managed
- *   dirs, personal-style* skills, and anything already proposed.
+ *   dirs, your-style* (the user's CP-1 instruction), and anything already proposed.
  *   Tier mismatches stay with monthly-evolution-report step 3 (human-reviewed) —
  *   automating them needs a fragile SK-id → dir mapping; deliberately not done.
  *   PROPOSALS ONLY — this script never archives or disables anything itself.
@@ -44,13 +45,8 @@ const ROOT = path.join(os.homedir(), '.claude');
 const NOW = Date.now();
 const D45 = 45 * 86400000;
 
-const readLines = (file) => {
-  try { return fs.readFileSync(file, 'utf8').split('\n').filter(Boolean); } catch (_) { return []; }
-};
-const readJson = (file, dflt) => {
-  try { return JSON.parse(fs.readFileSync(file, 'utf8')); } catch (_) { return dflt; }
-};
-const parseJsonl = (file) => readLines(file).map(l => { try { return JSON.parse(l); } catch (_) { return null; } }).filter(Boolean);
+const { readJson, readJsonl } = require('../hooks/lib/jsonl'); // v10.31 F25: shared readers
+const parseJsonl = (file) => readJsonl(file) || [];
 
 // ── Inventory ─────────────────────────────────────────────────────────
 
@@ -61,12 +57,17 @@ function skillInventory() {
   try { entries = fs.readdirSync(dir, { withFileTypes: true }); } catch (_) { /* none */ }
   for (const e of entries) {
     if (e.name.startsWith('_')) continue; // _archived, _external
-    if (e.isDirectory() && fs.existsSync(path.join(dir, e.name, 'SKILL.md'))) names.add(e.name);
+    // isSymbolicLink too: 29 bundle skills live here as symlinks (SYMLINKS.md) and
+    // Dirent.isDirectory() is false for them — existsSync follows the link, so the
+    // SKILL.md probe stays the single test for "is a skill" either way.
+    if ((e.isDirectory() || e.isSymbolicLink()) && fs.existsSync(path.join(dir, e.name, 'SKILL.md'))) names.add(e.name);
   }
   // Registry rows whose path is a flat .md page (no dir) — parse ACTIVE-DIRECTORY.
   const ad = (() => { try { return fs.readFileSync(path.join(dir, 'ACTIVE-DIRECTORY.md'), 'utf8'); } catch (_) { return ''; } })();
   for (const m of ad.matchAll(/`skills\/([\w.-]+)\.md`/g)) {
-    if (!/^(ACTIVE|ARCHIVE|RULES)-/.test(m[1])) names.add(m[1]);
+    // CHANGELOG/SYMLINKS are registry docs referenced from ACTIVE-DIRECTORY rows,
+    // not flat-page skills — without this they surface as phantom 0-use skills.
+    if (!/^(ACTIVE|ARCHIVE|RULES)-|^(CHANGELOG|SYMLINKS)$/.test(m[1])) names.add(m[1]);
   }
   return names;
 }
@@ -127,7 +128,10 @@ function skillUsageEvidence(skills, commands) {
     e.sources.add(source);
     ev.set(name, e);
   };
+  // Renamed capabilities keep their usage history (v10.36: skill-vet → find-skills, 10.33.0).
+  const RENAMED = { 'skill-vet': 'find-skills' };
   const resolveName = (raw) => {
+    if (RENAMED[raw]) return RENAMED[raw];
     if (skills.has(raw) || commands.has(raw)) return raw; // exact inventory hit (e.g. flow:plan)
     // Dual-name normalization: a pack-prefixed name that is NOT itself in the
     // inventory collapses to its suffix (anthropic-skills:ghost → ghost), so
@@ -204,7 +208,12 @@ function taskEvidence() {
 
 function hookEvidence() {
   const ev = new Map();
-  for (const r of parseJsonl(path.join(ROOT, 'logs', 'hook-health.jsonl'))) {
+  // hook-health rotates daily into hook-health-YYYY-MM-DD.jsonl (lib.js, v10.31 F23): read the dated files too,
+  // or a hook looks idle the day after its last run (audit 2026-11-06 #17).
+  const logDir = path.join(ROOT, 'logs');
+  let healthFiles = [];
+  try { healthFiles = fs.readdirSync(logDir).filter((n) => /^hook-health(-\d{4}-\d{2}-\d{2})?\.jsonl$/.test(n)).map((n) => path.join(logDir, n)); } catch { healthFiles = []; }
+  for (const r of healthFiles.flatMap((f) => parseJsonl(f))) {
     if (!r.hook) continue;
     const e = ev.get(r.hook) || { alltime: 0, last: null };
     e.alltime++;
@@ -215,9 +224,39 @@ function hookEvidence() {
 }
 
 function delegationSummary() {
-  const rows = parseJsonl(path.join(ROOT, 'logs', 'delegations.jsonl'));
-  const d45 = rows.filter(r => r.ts && NOW - Date.parse(r.ts) <= D45).length;
-  return { alltime: rows.length, d45, last: rows.length ? rows[rows.length - 1].ts : null };
+  // v10.31 (audit F29): output-compress rows are deterministic (no model) and are not
+  // delegations; direct local_llm_agent calls (no caller / local-agent / mcp) are the
+  // number the gate is meant to move, so they are reported separately.
+  const rows = parseJsonl(path.join(ROOT, 'logs', 'delegations.jsonl')).filter(r => r.task !== 'output-compress');
+  const isMcp = (r) => !r.caller || r.caller === '?' || /^(local-agent|mcp)/.test(String(r.caller));
+  const recent = rows.filter(r => r.ts && NOW - Date.parse(r.ts) <= D45);
+  return { alltime: rows.length, d45: recent.length, mcp_direct_alltime: rows.filter(isMcp).length, mcp_direct_d45: recent.filter(isMcp).length, last: rows.length ? rows[rows.length - 1].ts : null };
+}
+
+// Skill-failure attribution (v10.22, harvest finding 38; agentic-stack's on_failure hook,
+// Apache-2.0, re-implemented): a tool denial (not a permission ask) or a correction counts
+// against the skill invoked last in the same session, at most 30 minutes before it.
+// Sessions join on their first 16 characters (user-rejections.jsonl stores only those).
+function skillFailures(days = 14, windowMs = 30 * 60000) {
+  const since = NOW - days * 86400000;
+  const runs = {};
+  for (const r of parseJsonl(path.join(ROOT, 'logs', 'skill-usage.jsonl'))) {
+    const name = r.skill || r.name, t = Date.parse(r.ts);
+    if (name && r.session_id && t > since - windowMs) (runs[r.session_id.slice(0, 16)] = runs[r.session_id.slice(0, 16)] || []).push({ name, t });
+  }
+  const events = [
+    ...parseJsonl(path.join(ROOT, 'logs', 'user-rejections.jsonl')).filter(r => r.kind !== 'ask')
+      .map(r => ({ s: r.session, t: Date.parse(r.ts), what: `denied ${r.tool}` })),
+    ...(readJson(path.join(ROOT, 'cache', 'behavior-signals.json'), {}).recent_corrections || [])
+      .map(c => ({ s: c.session, t: Date.parse(c.ts), what: `correction "${String(c.text || '').replace(/\s+/g, ' ').slice(0, 60)}"` })),
+  ];
+  const hits = {};
+  for (const e of events) {
+    if (!e.s || !(e.t > since)) continue;
+    const last = (runs[String(e.s).slice(0, 16)] || []).filter(x => x.t <= e.t && e.t - x.t <= windowMs).sort((a, b) => b.t - a.t)[0];
+    if (last) (hits[last.name] = hits[last.name] || []).push(e.what);
+  }
+  return hits;
 }
 
 // ── Assemble ──────────────────────────────────────────────────────────
@@ -329,9 +368,9 @@ if (process.argv.includes('--propose')) {
   const { addProposal } = require('./proposals.js');
   const D60 = 60 * 86400000;
   const EXEMPT = [
-    /^ship-verify$/, /^design-check$/, /^design-polish$/,     // CLAUDE.md-mandated gates
+    /^ship-verify$/, /^design-check$/, /^impeccable$/,     // CLAUDE.md-mandated gates
     /^hyperframes/, /^media-use$/,                            // upstream-CLI-managed
-    /^personal-style/,                                             // adopter: your own personal-style skills
+    /^your-style/,                                             // the user's CP-1: never touch
     /^recall$/, /^remember$/,                                 // the two doors (script-invoked)
   ];
   const declined = (() => {
@@ -346,6 +385,9 @@ if (process.argv.includes('--propose')) {
     if (declined.has(c.name) || EXEMPT.some(re => re.test(c.name))) continue;
     if (c.type === 'skill' && c.alltime === 0 && c.skill_md_reads === 0) {
       let mtime = null;
+      // A linked (upstream) skill cannot be archived by moving it: the symlinks validator goes red and the
+      // auto-apply rolls back (12 of 14 runs, audit #12). Retire one with `skillOverrides: name-only` instead.
+      try { if (fs.lstatSync(path.join(ROOT, 'skills', c.name)).isSymbolicLink()) continue; } catch (_) { continue; }
       try { mtime = fs.statSync(path.join(ROOT, 'skills', c.name, 'SKILL.md')).mtimeMs; } catch (_) { continue; }
       if (NOW - mtime > D60) {
         candidates.push({
@@ -366,12 +408,24 @@ if (process.argv.includes('--propose')) {
       });
     }
   }
+  // v10.22: a skill that drew 3+ denials or corrections in 14 days gets a rewrite proposal.
+  for (const [name, hits] of Object.entries(skillFailures())) {
+    if (hits.length < 3 || declined.has(`skill-rewrite:${name}`) || EXEMPT.some(re => re.test(name))) continue;
+    candidates.push({
+      type: 'skill-rewrite',
+      target: `skill-rewrite:${name}`,
+      title: `rewrite skill ${name} (${hits.length} denials or corrections in 14 days)`,
+      spec: `Skill \`${name}\` was the last skill invoked before ${hits.length} tool denials or corrections in the last 14 days: ${hits.slice(0, 5).join('; ')}. Proposed: read those sessions, name the step that misleads, and rewrite it (skill-creator). Attribution is by session and time, so confirm the skill caused them before editing.`,
+      evidence: `usage-report --propose ${report.generated_at}`,
+      rollback: 'restore the SKILL.md from its backup',
+    });
+  }
 
   const CAP_PER_RUN = 3;
   let filed = 0;
   for (const c of candidates) {
     if (filed >= CAP_PER_RUN) break;
-    const r = addProposal('inventory', c.title, c.spec, {
+    const r = addProposal(c.type || 'inventory', c.title, c.spec, {
       target: c.target, evidence: c.evidence, rollback: c.rollback,
     });
     if (r.ok) { filed++; console.log(`proposed: ${r.slug}`); }

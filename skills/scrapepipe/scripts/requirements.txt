@@ -1,0 +1,10 @@
+requests>=2.31.0
+beautifulsoup4>=4.12
+crawl4ai[pdf]==0.9.5
+# Same Playwright as the machine's crwl, so its cached Chromium is reused (no browser download).
+playwright==1.58.0
+yt-dlp[default]>=2026.8.19
+claude-real-video[fast]==0.10.7
+# faster-whisper 1.2.1 passes av.open(metadata_errors=...), which PyAV 19 removed.
+av<19
+ddgs>=9.16.1

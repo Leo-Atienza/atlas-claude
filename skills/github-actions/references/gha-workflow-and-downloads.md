@@ -27,7 +27,7 @@ Set these before first run:
 
 1. Create `.github/workflows/mobile-build.yml`.
 2. Call local composite actions from this skill (`github-actions/ios-build`, `github-actions/android-build`).
-3. Keep `actions/upload-artifact@v4` output IDs.
+3. Keep `actions/upload-artifact@v7` output IDs.
 4. Retrieve with `gh run download` or `gh api`.
 
 ## When to Use
@@ -89,7 +89,7 @@ jobs:
       artifact_id: ${{ steps.build.outputs.artifact-id }}
       artifact_url: ${{ steps.build.outputs.artifact-url }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Resolve Node version from package.json engines
         id: node-version
@@ -100,15 +100,15 @@ import json
 from pathlib import Path
 pkg = Path('package.json')
 if not pkg.exists():
-    print('22')
+    print('24')
 else:
     data = json.loads(pkg.read_text())
-    print((data.get('engines', {}).get('node') or '22').strip())
+    print((data.get('engines', {}).get('node') or '24').strip())
 PY
           )"
           echo "value=$NODE_SPEC" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: ${{ steps.node-version.outputs.value }}
           cache: npm
@@ -159,9 +159,9 @@ PY
       artifact_id: ${{ steps.build.outputs.artifact-id }}
       artifact_url: ${{ steps.build.outputs.artifact-url }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-java@v4
+      - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: '17'
@@ -176,15 +176,15 @@ import json
 from pathlib import Path
 pkg = Path('package.json')
 if not pkg.exists():
-    print('22')
+    print('24')
 else:
     data = json.loads(pkg.read_text())
-    print((data.get('engines', {}).get('node') or '22').strip())
+    print((data.get('engines', {}).get('node') or '24').strip())
 PY
           )"
           echo "value=$NODE_SPEC" >> "$GITHUB_OUTPUT"
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: ${{ steps.node-version.outputs.value }}
           cache: npm

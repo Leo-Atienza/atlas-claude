@@ -2,7 +2,7 @@
 /**
  * fetch-fonts.mjs — self-host Google webfonts (the no-next/font delivery path).
  *
- * Why: measured on a real client build, the fonts.googleapis.com <link> —
+ * Why: measured on a real build, the fonts.googleapis.com <link> —
  * even non-blocking, with media="print" + onload — cost Lighthouse desktop
  * 0.90 → 0.75 and pushed FCP 1.22s → 2.18s, because it adds two cross-origin
  * connections (googleapis for the CSS, gstatic for the files) to the critical
@@ -27,6 +27,8 @@
  *
  * Both steps assume OFL/libre faces — Google Fonts only serves those, but if
  * you point this at a paid face's CSS elsewhere, check the license first.
+ * For a paid or system face, fetch its free stand-in instead (same-metric swaps
+ * first): skills/clone-website/references/font-substitutes.md (v10.22).
  */
 'use strict';
 

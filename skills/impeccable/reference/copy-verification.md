@@ -1,11 +1,11 @@
 # Copy Verification — fact drift & tells, over the built output
 
-The gate that caught what four other passes missed. On a real client build, two fabrications
-("four years running shifts", an invented founding month) survived the initial write, a 21-agent
+The gate that caught what four other passes missed. On one build, two wrong facts
+(a length of time and a date) survived the initial write, a 21-agent
 design workflow with adversarial judges, a full /ghost prose pass, and the author's own review.
 One agent whose only job was to diff the rendered copy against the source PDFs caught both in
 ninety seconds. Style and tone passes are where facts silently mutate — a rewrite for rhythm
-turns "two years" into "four years" and nobody re-reads the résumé.
+turns "two years" into "four years" and nobody re-reads the source.
 
 **Trigger:** any build presenting real-world claims — a portfolio, an about page, a case study,
 a CV, team bios, a company timeline. No real-world claims (a demo, a tool UI with only interface
@@ -59,7 +59,5 @@ rhythm. After fixes, re-run the extract and re-run any deterministic sweeps (the
 itself a style pass — it can reintroduce dashes or tells). The audit receipt states: substrate
 path, both agents run, findings count, all resolved.
 
-Source hierarchy matters because sources conflict: on a real client build a LinkedIn export
-superseded a résumé on dates and locations, and surfaced an entire promotion ladder the résumé
-had flattened. When no source covers a claim the client added verbally, record it in the
+Source hierarchy matters because sources conflict. When no source covers a claim the client added verbally, record it in the
 project's `.impeccable.md` as client-stated so the next pass doesn't flag it.

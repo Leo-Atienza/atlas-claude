@@ -1,123 +1,146 @@
 ---
 name: next-upgrade
-description: Upgrade Next.js to the current stable 16.x (security floor 16.2.6 — May 2026 release; head 16.2.10 as of Jul 2026) following the official migration guide and codemods. Surfaces the May 2026 security advisory automatically — any project on next < 16.2.6 has unpatched CVEs.
+description: Upgrade Next.js to the current stable release with the official upgrade command and codemods. Starts with a security check of the installed version against the live advisory list, then migrates (async request APIs, middleware to proxy, Cache Components), builds and verifies.
 argument-hint: "[target-version]"
-version: 2.0.0
+version: 3.0.0
 ---
 
 # Upgrade Next.js
 
-Upgrade the current project to **the current stable Next.js 16.x** (16.2.10 as of 2026-07-04 — verify with `npm view next dist-tags.latest`). The May 2026 release closed 13 security advisories and set the floor: never leave a production project below **16.2.6** (15.x floor 15.5.18; 15.x backport head 15.5.20). The floor is the minimum, not the target — install the head.
+Upgrade the current project to **the current stable Next.js**. Version numbers in this file are a snapshot (2026-11-14) and go stale within weeks: Step 0 reads the live values, and the live values win.
 
-## Current target (verify at execute time)
+## Snapshot (2026-11-14 — re-check in Step 0)
 
-| Package | Target | Reason |
-|---|---|---|
-| `next` | `^16.2.6` (floor) — install latest 16.x | **Security floor** from the May 2026 release; head is 16.2.10 (Jul 2026) |
-| `react` | `^19.2.7` | Latest stable, paired with Next 16 |
-| `react-dom` | `^19.2.7` | Same |
-| `@types/react` / `@types/react-dom` | `latest` | Always pin to latest types |
+| Package | Head | Patched floor | Notes |
+|---|---|---|---|
+| `next` 16.x | 16.4.6 | **16.4.5** | 16.3.0 stable 2026-08-03, 16.4.0 2026-10-06. Ignore the `preview` dist-tag (abandoned at a 16.3 prerelease). |
+| `next` 15.x | 15.5.29 | **15.5.29** | Backport line only. |
+| `react` / `react-dom` | 19.3.1 | 19.3.1 (or 19.2.9, 19.1.10, 19.0.9) | Critical React Server Components advisory of 2026-10-14. |
+| Node.js | 26 (Active LTS) | Next's minimum is still 20.9 | Node 20 is end-of-life upstream; use 24 or 26. |
 
-16.2.6 is the *floor*, not the target — run `npm view next dist-tags.latest` first and install that. (Also current as of Jul 2026: Node 20 is EOL upstream even though Next's minimum is still 20.9+ — prefer Node 22/24; 16.3 is in preview via `next@preview`.)
+Why the floor moved: after the May 2026 release (13 advisories, fixed in 16.2.6 / 15.5.18) Next.js published 29 more, five of them critical remote code execution: image optimization with AVIF and Windows-hosted servers (fixed 16.3.3 / 15.5.24), `next/og` `ImageResponse` (16.3.6), image optimization with SVG (16.4.1 / 15.5.28), and `use cache` functions returning typed arrays (16.4.1). A project on 16.2.x is exposed to all of them.
 
-## Step 0 — Security advisory check (DO THIS FIRST)
+## Step 0 — Security check (DO THIS FIRST)
 
-Read `package.json`. If current `next` version is **< 16.2.6**:
+```bash
+npm ls next react react-dom
+npm view next dist-tags.latest
+```
 
-> **This upgrade is security-driven.** The May 2026 release patches CVE-2026-29057 (HTTP-proxy request smuggling in rewrites), middleware/proxy bypass via segment-prefetch routes, dynamic-route parameter injection bypass, DoS via Cache Components connection exhaustion, SSRF, cache poisoning, and XSS — 13 advisories total. Patching is the only complete mitigation; there are no workarounds for several of them.
->
-> See [Vercel May 2026 security release notes](https://vercel.com/changelog/next-js-may-2026-security-release).
+Then read the published advisories and take the highest "patched version" for the project's major as the floor: <https://github.com/vercel/next.js/security/advisories> (React: <https://github.com/facebook/react/security/advisories>).
 
-State this risk explicitly to the user before proceeding so they understand the upgrade is non-optional.
+If the installed `next` is below the floor, say so in plain words before doing anything else: the upgrade is security-driven, patching is the only complete mitigation, and it is not optional for anything deployed. The floor is the minimum, not the target: install the head.
 
 ## Step 1 — Detect current state
 
-Read `package.json` for the current `next`, `react`, `react-dom`, and `@types/react*` versions. Note the gap between current and target. If skipping a major version (e.g. 14 → 16), upgrade incrementally — 14 → 15 → 16 — running codemods between each step. The tooling assumes one major hop at a time.
+Read `package.json` for `next`, `react`, `react-dom`, `@types/react*`, `eslint-config-next`, and the `lint` script. Note the gap to the target. Skipping a major (14 to 16)? Go one major at a time, 14 → 15 → 16, running that major's codemods and a build in between.
 
-## Step 2 — Fetch the current upgrade guide
+Work on a clean git tree so each codemod's diff can be reviewed alone.
 
-Use WebFetch on `https://nextjs.org/docs/app/guides/upgrading/codemods` to confirm the codemod list hasn't changed since this skill was written. Also pull the version-specific guides for the upgrade path:
+## Step 2 — Read the version-matched guide
 
+Fetch the guides for the path being travelled (the codemod list changes with every minor):
+
+- Codemods: <https://nextjs.org/docs/app/guides/upgrading/codemods>
 - v16: <https://nextjs.org/docs/app/guides/upgrading/version-16>
 - v15: <https://nextjs.org/docs/app/guides/upgrading/version-15>
-- v14: <https://nextjs.org/docs/app/guides/upgrading/version-14>
+- Cache Components: <https://nextjs.org/docs/app/guides/migrating-to-cache-components>
 
-## Step 3 — Run codemods
+From 16.3 the same docs ship inside the package at `node_modules/next/dist/docs/`; `npx @next/codemod@canary agents-md` writes an `AGENTS.md` that points a coding agent at them.
+
+## Step 3 — Run the upgrade
+
+The docs lead with one command that bumps `next`, `react`, `react-dom` and runs the codemods for the target:
 
 ```bash
-npx @next/codemod@latest <transform> <path>
+npx @next/codemod@canary upgrade latest
 ```
 
-Common transforms (verify list at execute time — Next ships new codemods regularly):
+`upgrade` also accepts `patch`, `minor`, `major` or a version (`npx @next/codemod upgrade 16`). The agent-driven form is `npx next@canary upgrade --agent=latest`, which prepares the guides and the codemod command for a coding agent.
 
-| Transform | Purpose | Introduced |
+Individual transforms, for when the one-shot command is not wanted or missed a file (`npx @next/codemod@latest <transform> <path>`):
+
+| Transform | Purpose | For |
 |---|---|---|
-| `next-async-request-api` | Updates `params`/`searchParams`/`cookies()`/`headers()` to async | v15 |
-| `next-request-geo-ip` | Migrates `request.geo` and `request.ip` to `geolocation()` / `ipAddress()` | v15 |
-| `next-dynamic-access-named-export` | Transforms `next/dynamic` imports for named exports | v15 |
-| `next-middleware-to-proxy` | Renames `middleware.ts` → `proxy.ts` and updates exports | v16 |
-| `next-cache-components-migration` | Converts `unstable_cache` → `'use cache'` directive (run only if enabling Cache Components) | v16 |
+| `next-async-request-api` | `params` / `searchParams` / `cookies()` / `headers()` become async | v15 |
+| `next-request-geo-ip` | `request.geo` / `request.ip` → `@vercel/functions` | v15 |
+| `middleware-to-proxy` | `middleware.ts` → `proxy.ts`, function renamed to `proxy` | v16 |
+| `remove-experimental-ppr` | drops the `experimental_ppr` route segment config | v16 |
+| `remove-unstable-prefix` | `unstable_` prefix removed from stabilized APIs | v16 |
+| `next-lint-to-eslint-cli` | `next lint` (removed in 16) → ESLint CLI | v16 |
+| `cache-components-instant-false` (`@canary`) | adds `export const instant = false` where a route must stay blocking | 16.3+, when enabling Cache Components |
+| `remove-partial-prefetch` (`@canary`) | drops `prefetch = 'partial'` after enabling Partial Prefetching | 16.3+ |
 
-Run each codemod on the relevant directory (typically `./src` or `./app`). Review the diff per codemod — they're not always 100% accurate on edge cases like ternary destructuring of `params`.
+There is no codemod for `unstable_cache` → `'use cache'`: that migration is manual, and optional.
 
-## Step 4 — Bump dependencies
+Review the diff per codemod. They miss edge cases such as ternary destructuring of `params`.
+
+## Step 4 — Bump dependencies (only if Step 3 did not)
 
 ```bash
 npm install next@latest react@latest react-dom@latest
-npm install -D @types/react@latest @types/react-dom@latest
+npm install -D @types/react@latest @types/react-dom@latest eslint-config-next@latest
 ```
 
-If on yarn / pnpm / bun, swap the install command. Don't pin to a single patch version unless the project requires it — `^16.2.6` keeps you on the LTS line.
+On yarn / pnpm / bun, swap the command. Confirm with `npm ls next react` that the installed versions are at or above the floor from Step 0.
 
-## Step 5 — Manual config review
+## Step 5 — Manual review
 
-Open `next.config.{js,ts}` and check for:
+`next.config.{js,ts}`:
 
-- `experimental.ppr: true` → replace with top-level `cacheComponents: true` (if migrating to Cache Components — this is opt-in)
-- Any deprecated `experimental.*` flags called out in the v16 upgrade guide
-- `images.domains` (deprecated since v15) → confirm migrated to `images.remotePatterns`
+- `experimental.ppr` → top-level `cacheComponents: true`. Cache Components is on by default in new `create-next-app` projects since 16.4 and still opt-in for an upgraded one. With it on, the edge runtime is not supported: remove every `export const runtime = 'edge'`.
+- `experimental.turbo` → top-level `turbopack`.
+- `images.domains` (deprecated since v14) → `images.remotePatterns`.
+- Any other `experimental.*` flag the guide lists as moved or removed.
 
-If you have a `middleware.ts` file at the project root and the codemod missed it, rename to `proxy.ts` and update the export. The runtime alias still resolves `middleware.ts` for one major version, but new docs reference `proxy`.
+Code:
+
+- `middleware.ts` still runs but is deprecated. `proxy` runs on Node.js only, so a project that needs the edge runtime keeps `middleware` for now.
+- `revalidateTag(tag)` with one argument is deprecated: use `revalidateTag(tag, 'max')`, or `updateTag(tag)` inside a Server Action for read-your-writes.
+- `next lint` is gone: the `lint` script calls `eslint` directly.
 
 ## Step 6 — Build + test
 
 ```bash
 npm run build
-npm run dev   # smoke-test routing, RSC boundaries, dynamic routes
+```
+
+```bash
+npm run dev
 ```
 
 Watch for:
-- Hydration mismatch warnings (often surface async API misuse the codemod missed)
+
+- Hydration mismatch warnings (often async API misuse the codemod missed)
 - "Cannot read properties of undefined" in `app/**/page.tsx` — usually `params` not awaited
-- Build errors mentioning `route.ts` exports — runtime/edge config moved in v15+
+- With Cache Components on: "Uncached data was accessed outside of `<Suspense>`" — wrap the dynamic part in `<Suspense>` or mark the data `'use cache'`
 
 ## Step 7 — Post-upgrade audit
 
 ```bash
 npm audit
-npm audit fix   # only if changes are limited to dev dependencies
 ```
 
-If `npm audit` flags transitive deps with CVEs (especially in `webpack`, `postcss`, `@swc/*`), open the audit report and decide whether `npm audit fix --force` is safe — it can downgrade major versions.
+`npm audit fix --force` can downgrade majors: read the report before using it.
 
-## Step 8 — Commit and verify deploy
+## Step 8 — Commit and verify the deploy
 
-Commit as a single atomic upgrade (don't bundle feature work):
+One atomic upgrade commit, no feature work. Fill the versions from `npm ls`, not from this file:
 
 ```
-chore(deps): upgrade Next.js to 16.2.6 LTS (May 2026 security release)
+chore(deps): upgrade Next.js <from> → <to> (security floor <floor>)
 
-- next 14.x → 16.2.6
-- react 18.x → 19.2.6
-- ran codemods: next-async-request-api, next-middleware-to-proxy
-- closed 13 advisories incl. CVE-2026-29057
+- next <from> → <to>
+- react <from> → <to>
+- ran codemods: <names>
 ```
 
-Then deploy to a preview environment first. The Cache Components and middleware/proxy changes can surface as 5xx in production if the build looked clean but a runtime path was missed — verify against the live preview URL before promoting.
+Deploy to a preview environment first and check the live preview URL before promoting: Cache Components and proxy changes can pass the build and still fail at runtime.
 
-## Sources
+## Sources (read 2026-11-14)
 
-- [Vercel May 2026 security release](https://vercel.com/changelog/next-js-may-2026-security-release)
-- [Next.js v16 upgrade guide](https://nextjs.org/docs/app/guides/upgrading/version-16)
 - [Next.js codemods](https://nextjs.org/docs/app/guides/upgrading/codemods)
-- [endoflife.date / Next.js LTS schedule](https://endoflife.date/nextjs)
+- [Next.js v16 upgrade guide](https://nextjs.org/docs/app/guides/upgrading/version-16)
+- [Next.js security advisories](https://github.com/vercel/next.js/security/advisories) · [Vercel May 2026 security release](https://vercel.com/changelog/next-js-may-2026-security-release)
+- [Next.js 16.4](https://nextjs.org/blog/next-16-4)
+- `npm view next dist-tags` · `npm view next time` · `npm view react dist-tags`

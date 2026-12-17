@@ -28,7 +28,7 @@ const path = require("path");
 const HOME = process.env.HOME || process.env.USERPROFILE;
 const KG_DIR = path.join(HOME, ".claude", "atlas-kg");
 const ENTITIES_FILE = path.join(KG_DIR, "entities.json");
-const VAULT = process.env.ATLAS_VAULT || path.join(HOME, "Documents", "Wiki", "wiki");
+const VAULT = require(path.join(HOME, ".claude", "hooks", "lib", "paths.js")).vaultRoot(); // ATLAS_VAULT honoured (F25)
 const GRAPHIFY_JSON = path.join(VAULT, "graphify-out", "graph.json");
 const OUT_FILE = path.join(VAULT, "personal", "atlas-kg-view.md");
 

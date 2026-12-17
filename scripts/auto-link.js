@@ -26,7 +26,7 @@ const MIN_COS = Number(process.env.AUTOLINK_MIN_COS || 0.58);
 const CAP = 3;
 const MARKER = '## See also (auto)';
 
-function cosine(a, b) { let d = 0, na = 0, nb = 0; for (let i = 0; i < a.length; i++) { d += a[i] * b[i]; na += a[i] * a[i]; nb += b[i] * b[i]; } return d / (Math.sqrt(na) * Math.sqrt(nb) || 1); }
+const { cosine } = require('../hooks/lib/vec');
 
 async function main() {
   const res = await runLoop({

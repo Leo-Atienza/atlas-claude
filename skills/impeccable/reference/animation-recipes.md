@@ -105,7 +105,7 @@ Two timing models. Choosing wrong is why interactions feel dead or entrances fee
 | **Spring** | Interaction-driven, interruptible motion: drag, toggles, reorder, swipe-dismiss, hover-follow | Springs preserve velocity when interrupted — they re-aim mid-flight instead of restarting from zero |
 | **Duration + ease** | Entrances, exits, state changes | Choreography wants predictable, composable timing |
 
-**In React, springs = Motion** — the motion-animation skill (SK-047), imports from `motion/react`:
+**In React, springs = Motion** — the gsap skill's `reference/motion.md` (SK-042), imports from `motion/react`:
 
 ```jsx
 <motion.div layout transition={{ type: "spring", duration: 0.45, bounce: 0.15 }} />
@@ -154,7 +154,7 @@ Names must be unique per page at snapshot time — for lists, assign `view-trans
 
 Support, stated honestly: same-document works in all majors (Chrome 111+, Safari 18+, Firefox 144+). Cross-document is Chrome 126+ / Safari 18.2+ — **Firefox is same-document only.** Both degrade to a normal swap or navigation; never build a flow that REQUIRES the morph to make sense (same rule as scroll-storytelling § View Transitions).
 
-**Next.js App Router:** call the native API from a small client component wrapping the state change or `router.push`. React's `<ViewTransition>` component is still experimental as of June 2026 — do not ship it.
+**Next.js App Router:** call the native API from a small client component wrapping the state change or `router.push`. React's `<ViewTransition>` component is exported by stable React 19.3 (checked in the `react@19.3.1` package and on react.dev, 2026-11-14), so it is no longer off-limits; it has not been build-tested here in a Next 16 App Router project, so confirm the framework's own setting in the Next.js docs first and keep the native API as the progressive-enhancement fallback.
 
 ## The 60fps Smoothness Checklist
 
@@ -163,9 +163,10 @@ Support, stated honestly: same-document works in all majors (Chrome 111+, Safari
 - [ ] **Compositor-only properties** — transform and opacity (motion-design's two-property rule). The box-shadow/border-color recipes above are bounded to small paint areas; keep them that way.
 - [ ] **No layout reads inside animation loops.** `getBoundingClientRect`/`offsetHeight` inside a rAF tick forces synchronous layout. Batch all reads before all writes, once per tick.
 - [ ] **`will-change` just-in-time** — added on `:hover`/`.animating`/timeline start, removed when done. Never page-wide.
-- [ ] **SVG animates via transform, not path attributes.** Animating `d`/`cx`/`points` re-tessellates every frame; wrap the shape in a `<g>` and transform that. (Deliberate path morphing belongs to gsap-advanced's MorphSVG.)
+- [ ] **No keyframe `transform` on an element that already has one.** A keyframe that sets `transform` replaces the whole property, so a `translate(-50%, -50%)` centring drops out and the element jumps, or a spinner orbits (audit-rules AR-110). Animate the separate `translate`, `rotate` and `scale` properties (they compose with `transform`, as the `@starting-style` recipe above does), centre with a wrapper (`display: grid; place-items: center`), or restate the translate in every keyframe.
+- [ ] **SVG animates via transform, not path attributes.** Animating `d`/`cx`/`points` re-tessellates every frame; wrap the shape in a `<g>` and transform that. (Deliberate path morphing belongs to the gsap skill's MorphSVG — `reference/plugins.md`.)
 - [ ] **Tested at 4x CPU throttle.** DevTools → Performance → 4x slowdown. If it stutters there, it stutters on a mid-range Android.
-- [ ] **One driver per element** — SALA: a property is owned by GSAP OR Motion OR a CSS transition, never two (gsap-advanced § orchestration).
+- [ ] **One driver per element** — SALA: a property is owned by GSAP OR Motion OR a CSS transition, never two (gsap skill, `reference/scrolltrigger-and-react.md` § Orchestration).
 - [ ] **Interruptible by construction.** Hover-out mid-hover-in must re-aim, not snap or restart — transitions and springs, never restarting keyframes (motion-design's toast note is this rule in component form).
 - [ ] **`prefers-reduced-motion` path exists** and was tested by actually toggling the OS setting.
 

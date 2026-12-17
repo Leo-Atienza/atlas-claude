@@ -44,7 +44,7 @@ supabase, expo, mobile
 - [ ] sqlite-vec for on-device vector search (optional)
 
 ## Skills to Load
-**tactile** (SK-134 — the mobile craft entry point; loads mobile-app-design SK-126) + the Expo ecosystem skills as the task needs (building-native-ui, expo-deployment, expo-dev-client, expo-tailwind-setup…).
+**tactile** (SK-134 — the mobile craft entry point: craft, review, teach) + the Expo ecosystem skills as the task needs (building-native-ui, eas-release, expo-dev-client, expo-tailwind-setup…).
 
 ### Optional Extensions
 - SK-027 (E2E Testing) — cross-platform E2E via the mobile MCP

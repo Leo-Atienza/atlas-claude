@@ -1,31 +1,51 @@
 {
-  "_comment": "Copy to sanitize-identity.json (gitignored) and fill in your own values. Used by scripts/sanitize-for-public.js to scrub personal data before publishing the mirror.",
-
-  "_usernames": "OS username(s) that appear in absolute paths, e.g. C:/Users/<name>/",
-  "usernames": ["yourusername"],
-
-  "_names": "Real name and its parts. Matched on word boundaries; longest first.",
-  "names": ["Your Full Name", "Lastname", "Firstname"],
-
-  "_emails": "Personal email addresses.",
-  "emails": ["you@example.com"],
-
-  "_school": "School or employer names you would rather not publish.",
-  "school": ["Your College"],
-
-  "_courses": "Course codes or internal project codes tied to your identity.",
-  "courses": ["ABC123"],
-
-  "_projects": "Private or client project directory names.",
-  "projects": ["Client-Project", "private-repo-name"],
-
-  "_protected": "Strings that must SURVIVE scrubbing even though they contain a name above — typically this repo's own public URL.",
-  "protected": [
-    "github.com/Leo-Atienza/atlas-claude",
-    "Leo-Atienza/atlas-claude"
+  "_comment": "Copy to sanitize-identity.json (gitignored) and fill in your own values. Used by export-public.js and sanitize-for-public.js.",
+  "_usernames": "OS user names that appear in absolute paths, e.g. C:/Users/<name>/",
+  "usernames": [
+    "yourusername"
   ],
-
-  "_allowExamples": "Repo-relative paths to docs whose credential-SHAPED strings are teaching examples (secret-pattern tables, truncated PEM stubs). Suppresses secret:* findings for those files ONLY; identity findings still fail the check.",
+  "_names": "Your real name and its parts. Whole words, longest first.",
+  "names": [
+    "Your Full Name",
+    "Lastname",
+    "Firstname"
+  ],
+  "_people": "Other people: teammates, teachers, clients. `git log --format=%an` in your repos is a good start.",
+  "people": [
+    "Teammate Name"
+  ],
+  "_emails": "Your email addresses.",
+  "emails": [
+    "you@example.com"
+  ],
+  "_school": "School or employer names.",
+  "school": [
+    "Your College"
+  ],
+  "_courses": "Course or client codes. Each becomes ABC101, ABC102 and so on.",
+  "courses": [
+    "XYZ999"
+  ],
+  "_projects": "Private project names. List every spelling: Some Name, some-name, somename.",
+  "projects": [
+    "client-project",
+    "private-repo-name"
+  ],
+  "_protected": "Text that must survive even though it holds a name above, such as your public repo address.",
+  "protected": [
+    "github.com/your-handle/your-repo"
+  ],
+  "_replacements": "Plain [from, to] swaps made in every file, for example real ids in tests.",
+  "replacements": [],
+  "_edits": "Per-file edits on the live text, before the rules above: {file, from, to} or {file, dropLinesWith}. A miss is an error.",
+  "edits": [],
+  "_finalEdits": "The same, but on the cleaned text.",
+  "finalEdits": [],
+  "_excludePaths": "Files and folders on the ship list that must stay private.",
+  "excludePaths": [],
+  "_heldSkills": "Skills that are not shipped. Their rows are dropped from the skill index.",
+  "heldSkills": [],
+  "_allowExamples": "Docs whose key-shaped strings are teaching examples. Only key findings are ignored there, never names.",
   "allowExamples": [
     "skills/fullstack-dev/kubernetes-specialist/references/configuration.md",
     "skills/fullstack-dev/security-reviewer/references/secret-scanning.md"

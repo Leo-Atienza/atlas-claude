@@ -11,7 +11,7 @@ Multi-user real-time apps: whiteboard, document editor, multiplayer game, shared
 - Zustand v5 (local UI state)
 
 ## Skills to Load
-SK-047 (Motion, web) + **impeccable** (SK-102) for the web surface. Note: SK-090 (Local-First) and SK-092 (Monorepo) are archived — restore from `skills/_archived/` if needed; SK-058 (Universal Conductor) is retired (no archive copy); mobile routes via tactile (SK-134).
+SK-042 (`reference/motion.md`: Motion, web) + **impeccable** (SK-102) for the web surface. Note: SK-090 (Local-First) and SK-092 (Monorepo) are archived — restore from `skills/_archived/` if needed; SK-058 (Universal Conductor) is retired (no archive copy); mobile routes via tactile (SK-134).
 
 ## Architecture
 ```

@@ -1,0 +1,13 @@
+{
+  "_comment": "Project override for the ATLAS local-LLM pipeline (written by /new). Merged over ~/.claude/config/local-llm.default.json: `digest.commands` are the chatty commands context-guard advises wrapping in `crun`, `digest.globs` the read paths worth pre-digesting. Add this project's own test/build/lint commands; delete the file to opt out entirely.",
+  "digest": {
+    "commands": [
+      "npm test", "pnpm test", "bun test", "npx vitest", "npx jest", "pytest", "python -m pytest", "cargo test", "go test", "dotnet test", "mvn test", "./gradlew", "gradlew",
+      "npm run build", "cargo build", "go build", "dotnet build", "make", "cmake --build",
+      "npx eslint", "eslint", "ruff", "cargo clippy", "golangci-lint",
+      "npm audit", "pip-audit", "cargo audit",
+      "git diff", "git log -p", "docker build", "docker compose logs", "tail -n"
+    ],
+    "globs": ["docs/**", "logs/**", "*.log", "CHANGELOG*", "**/*.jsonl", "**/*.csv"]
+  }
+}

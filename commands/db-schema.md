@@ -19,7 +19,7 @@ Skip questions if the domain is obvious from context or arguments.
 
 1. Read `skills/fullstack-dev/postgres-pro/SKILL.md` -- Postgres patterns
 2. Read `skills/fullstack-dev/sql-pro/SKILL.md` -- SQL optimization
-3. If Supabase: apply RLS policies (see Step 3c) + use the Supabase MCP for migrations/types (re-add per-project -- see `INSTALLED.md`)
+3. If Supabase: use the Supabase MCP for migrations/types (re-add per-project -- see `INSTALLED.md`); RLS on any stack is Step 3c
 4. If Drizzle in use: read `skills/drizzle-neon/SKILL.md` -- SQL-first schema, migrations (push vs generate), RSC patterns
 
 ## Step 3 -- Design the schema
@@ -47,13 +47,15 @@ Follow these conventions:
 - **Indexes**: Add for columns used in WHERE, JOIN, ORDER BY. Use `EXPLAIN ANALYZE` to verify.
 - **Naming**: snake_case for everything. Plural table names. `_id` suffix for foreign keys.
 
-### 3c. RLS Policies (if Supabase)
+### 3c. Row-level security (multi-user data)
 
-For each table:
+Skip for single-user or admin-only data. Otherwise, for each table holding user or team rows (SQL, Drizzle and Supabase forms: `skills/fullstack-dev/postgres-pro/references/security-and-concurrency.md` rules 1-4):
 - SELECT: who can read? (own rows, team rows, public)
 - INSERT: who can create?
-- UPDATE: who can modify? (owner only, team admins)
+- UPDATE: who can modify? (owner only, team admins) -- an UPDATE or DELETE with a WHERE also needs a SELECT policy
 - DELETE: who can delete? (owner only, admin only)
+- Identity in policies: Supabase `(select auth.uid())` with `to authenticated`; Neon + Drizzle `pgPolicy` on `(select auth.user_id())` (Data API) or on a per-transaction `set_config('app.user_id', ..., true)`
+- The app connects as a role that neither owns the tables nor has `BYPASSRLS` (on Neon, not `neondb_owner`); migrations run as the owner
 
 ### 3d. TypeScript Types
 
@@ -117,7 +119,7 @@ Generate a seed script with realistic test data:
 
 - Run seed script successfully
 - Test key queries with `EXPLAIN ANALYZE` -- flag sequential scans on large tables
-- Verify RLS policies block unauthorized access (if Supabase)
+- Verify RLS policies block unauthorized access (if Step 3c applied): connected as the app role, read and write another user's row and expect 0 rows or an error
 - Verify foreign key constraints work (try deleting referenced rows)
 - Security: no SQL injection in any dynamic queries
 

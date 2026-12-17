@@ -136,7 +136,7 @@ Beyond contrast ratios (which are well-documented), consider:
 
 - **Never disable zoom**: `user-scalable=no` breaks accessibility. If your layout breaks at 200% zoom, fix the layout.
 - **Use rem/em for font sizes**: This respects user browser settings. Never `px` for body text.
-- **Minimum 16px body text**: Smaller than this strains eyes and fails WCAG on mobile.
+- **Minimum 16px body text**: Smaller than this strains eyes on phones. This is house style: WCAG sets no minimum font size; what it requires is text that still works at 200% zoom (1.4.4 Resize Text, AA).
 - **Adequate touch targets**: Text links need padding or line-height that creates 44px+ tap targets.
 
 ---

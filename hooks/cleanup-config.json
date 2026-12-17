@@ -1,5 +1,5 @@
 {
-  "_comment": "ATLAS v7.0 — declarative cleanup rules. Read by hooks/cleanup-runner.js each SessionStart. Paths are relative to CLAUDE_DIR. Ordering is preserved. Add a rule here instead of a new session-start.sh section.",
+  "_comment": "ATLAS v7.0 — declarative cleanup rules. Read by hooks/cleanup-runner.js each SessionStart. Paths are relative to CLAUDE_DIR. Ordering is preserved. Add a rule here instead of a new session-start.sh section. \"background\": true (v10.71.3) takes a slow walk off the start path: the start run skips it and launches a detached `cleanup-runner.js --background` when it is due.",
   "rules": [
     {
       "name": "version-manifest-nag",
@@ -20,6 +20,7 @@
       "mode": "age-prune",
       "path": "TRASH",
       "age_days": 3,
+      "age_basis": "changed",
       "match_all": true,
       "max_depth": 1,
       "description": "Expire items in TRASH after 3 days (was \u00a77a2)"
@@ -27,6 +28,7 @@
     {
       "name": "session-cache-prune",
       "mode": "per-project-uuid-dirs",
+      "interval_hours": 24,
       "path": "projects",
       "age_days": 14,
       "keep_last": 30,
@@ -47,11 +49,12 @@
       "age_days": 14,
       "max_depth": 1,
       "description": "Debug .txt files older than 14 days (was \u00a77c)",
-      "_note": "Verified-dead target as of 2026-06-15 (deep audit): no native or ATLAS writer of ~/.claude/debug/ exists (project-local .flow/debug is the only debug dir created). Harmless ~0ms no-op each session; retained defensively, symmetric with other guard rules. Do NOT confuse with stale-todos \u2014 ~/.claude/todos/ IS a live lazily-created dir (native TodoWrite); that rule must stay."
+      "_note": "Verified-dead target as of 2026-06-15 (deep audit): no native or ATLAS writer of ~/.claude/debug/ exists (project-local .flow/debug is the only debug dir created). Harmless ~0ms no-op each session; retained defensively, symmetric with other guard rules. The stale-todos rule is the same kind of guard: ~/.claude/todos/ is absent and no transcript from 2026-08-04 to 2026-11-13 holds a TodoWrite call (443 checked), but a headless run that still calls TodoWrite would recreate it."
     },
     {
       "name": "shell-snapshots",
       "mode": "age-and-count",
+      "interval_hours": 24,
       "path": "shell-snapshots",
       "glob": "snapshot-*.sh",
       "age_days": 14,
@@ -70,16 +73,18 @@
     },
     {
       "name": "plans-rotation",
-      "mode": "keep-last",
+      "mode": "trash",
+      "interval_hours": 24,
       "path": "plans/archive",
       "glob": "*.md",
       "keep_last": 40,
       "max_depth": 1,
-      "description": "v8.14: repointed at plans/archive/ (cap 40). Live plans/ is owned by session-stop.sh \u00a75, which ARCHIVES all but the 5 newest (+ <!-- keep --> exemptions) \u2014 the old delete-based keep-15 on plans/ was dead in practice and would have DELETED plans if the stop hook ever missed"
+      "description": "v8.14: repointed at plans/archive/ (cap 40). Live plans/ is owned by session-stop.sh \u00a75, which ARCHIVES all but the 5 newest (+ <!-- keep --> exemptions) \u2014 the old delete-based keep-15 on plans/ was dead in practice and would have DELETED plans if the stop hook ever missed. v10.36 (audit 2026-11-06 #40): `trash` mode, not keep-last \u2014 the 41st archived plan moves the oldest to C:/tmp/trash/plans-rotation-<epoch>/ instead of unlinking it"
     },
     {
       "name": "session-env-rotation",
       "mode": "age-prune-dirs",
+      "interval_hours": 24,
       "path": "session-env",
       "age_days": 7,
       "description": "Session-env subdirs older than 7 days (was \u00a77g)"
@@ -98,30 +103,60 @@
       "mode": "keep-last",
       "path": "cache",
       "glob": "session-reminders-*.json",
+      "exclude_re": "^session-reminders-(fixture|smoke|test-smoke|probe-)",
       "keep_last": 10,
       "max_depth": 1,
-      "description": "Keep last 10 per-session reminder flag files (added 2026-05-28 / jazzy-wren audit — accumulated unmanaged, one per session)"
+      "description": "Keep last 10 per-session reminder flag files (added 2026-05-28 — accumulated unmanaged, one per session). v10.36 (audit 2026-11-06 #16): hook self-test files (fixture-/smoke/test-smoke/probe- session ids, the prefixes lib.js isFixtureSession knows) no longer count toward the 10 — 75 of 78 were synthetic and pushed every idle real session's state out; session-reminders-fixture-prune expires them"
+    },
+    {
+      "name": "session-reminders-fixture-prune",
+      "mode": "age-prune",
+      "interval_hours": 24,
+      "path": "cache",
+      "glob": "session-reminders-*.json",
+      "match_re": "^session-reminders-(fixture|smoke|test-smoke|probe-)",
+      "age_days": 1,
+      "max_depth": 1,
+      "description": "v10.36 (audit 2026-11-06 #16): reminder state written by hook self-tests (hook-fixtures, smoke-test, *.test.js, probes) expires after a day, outside the keep-last-10 count of real sessions"
+    },
+    {
+      "name": "compact-checkpoint-prune",
+      "mode": "age-prune",
+      "interval_hours": 24,
+      "path": "cache",
+      "glob": "compact-checkpoint-*.json",
+      "age_days": 14,
+      "max_depth": 1,
+      "description": "v10.36 (audit 2026-11-06 #40): one checkpoint per compacted session (hooks/compact-checkpoint.js save) had no pruner; restore reads it right after the compaction, so 14 d is far past any use"
+    },
+    {
+      "name": "cache-tmp-orphans-prune",
+      "mode": "age-prune",
+      "interval_hours": 24,
+      "path": "cache",
+      "glob": "*.tmp*",
+      "age_days": 1,
+      "max_depth": 1,
+      "description": "v10.36 (audit 2026-11-06 #40): temp files of atomic writes that never got renamed (scheduled-tasks-latest.json.<pid>.tmp from refresh-scheduled-cache, <file>.tmp.<pid>.<n> from lib.js writeFileAtomic) — a live one is renamed within milliseconds, so a day-old one is an orphan"
+    },
+    {
+      "name": "cache-logs-line-cap",
+      "mode": "line-cap",
+      "interval_hours": 24,
+      "path": "cache",
+      "keep_lines": 1000,
+      "files": ["watcher-log.jsonl"],
+      "description": "v10.36 (audit 2026-11-06 #40): cache/watcher-log.jsonl had no cap (104 rows since 2026-07-13); 1,000 rows is years of it"
     },
     {
       "name": "context-mode-stats-prune",
       "mode": "age-prune",
+      "interval_hours": 24,
       "path": "context-mode/sessions",
       "glob": "stats-pid-*.json",
       "age_days": 14,
       "max_depth": 1,
       "description": "Expire per-PID context-mode stats files after 14 days; content/*.db (live DB) is untouched (added 2026-06-24 / system audit — 381 files had accumulated unmanaged)"
-    },
-    {
-      "name": "transcripts-rotation",
-      "mode": "gzip-then-trash",
-      "path": "projects",
-      "glob": "*.jsonl",
-      "depth": 2,
-      "gzip_age_days": 7,
-      "gzip_min_size_mb": 1,
-      "trash_age_days": 30,
-      "trash_dir": "C:/tmp/claude-transcripts-trash",
-      "description": "Gzip >1MB+7d transcripts; trash .gz >30d (was \u00a77j)"
     },
     {
       "name": "plugin-skill-pack-nag",
@@ -135,16 +170,16 @@
       "mode": "custom",
       "interval_hours": 24,
       "script": "hooks/cleanup-rules/rotate-chatty-logs.js",
-      "description": "Rotate chatty logs at 500KB (local-llm-reads, tool-failures, action-graph-stats, hook-health) \u2014 prevent unbounded growth (added 2026-05-15 / audit)"
+      "description": "Rotate chatty logs at 500KB (local-llm-reads, tool-failures, action-graph-stats, hook-health) \u2014 prevent unbounded growth (added 2026-05-15 / audit). v10.31 F38: now EVERY logs/*.jsonl at 2 MB (the row-capped ledgers and the daily-rotated hook-health excluded) \u2014 the backstop under the line-cap rules"
     },
     {
       "name": "log-bak-prune",
       "mode": "age-prune",
       "path": "logs",
-      "glob": "*.bak",
+      "glob": "*.bak*",
       "age_days": 30,
       "max_depth": 1,
-      "description": "Expire rotated .bak log files after 30 days (added 2026-05-15 / audit)"
+      "description": "Expire rotated .bak log files after 30 days (added 2026-05-15 / audit; glob widened to *.bak* 2026-08-14 — legacy dated backups such as tool-health.json.bak-2026-07-26 never matched the bare *.bak glob, so nothing pruned them)"
     },
     {
       "name": "active-system-prune",
@@ -176,6 +211,7 @@
     {
       "name": "dated-handoffs-prune",
       "mode": "age-prune",
+      "interval_hours": 24,
       "path": "handoffs",
       "glob": "*.md",
       "age_days": 30,
@@ -201,8 +237,11 @@
     {
       "name": "global-trash-prune",
       "mode": "age-prune",
+      "background": true,
+      "interval_hours": 24,
       "path": "C:/tmp/trash",
       "age_days": 14,
+      "age_basis": "changed",
       "match_all": true,
       "max_depth": 1,
       "description": "Expire items in the global bash_hook.py trash (C:/tmp/trash/<name>-<epoch>) after 14 days — closes the 'cleanup engine clears trash on schedule' promise, which previously only covered ~/.claude/TRASH (added v8.14.0 audit). match_all expires dir-shaped items via rmRf like the TRASH rule; trashed transcripts live in the sibling C:/tmp/claude-transcripts-trash precisely so this rule cannot rmRf them early"
@@ -213,8 +252,136 @@
       "path": "C:/tmp/claude-transcripts-trash",
       "glob": "*.gz",
       "age_days": 30,
+      "age_basis": "changed",
       "max_depth": 1,
       "description": "Expire trashed session-transcript .jsonl.gz 30d after they land (they already survived 30d live + gzip stage). Added v8.14.0 audit alongside the trash_dir POSIX→Windows path fix that had been silently diverting these to C:\\c\\tmp since the v7.0 bash→Node port (107MB migrated). Sibling of C:/tmp/trash so global-trash-prune's match_all dir-expiry can't collide"
+    },
+    {
+      "name": "chatty-logs-line-cap",
+      "mode": "line-cap",
+      "path": "logs",
+      "keep_lines": 500,
+      "files": ["tool-failures.jsonl", "project-trash.jsonl", "local-llm-reads.jsonl", "action-graph-stats.jsonl", "user-rejections.jsonl", "preview-health-gate.jsonl", "validator-sweep.jsonl"],
+      "description": "Keep the last 500 lines of each chatty log, every session (was session-start.sh §3 — ten wc/tail spawns per start; in-process line-cap mode since v10.14). v10.31 F38: skill-usage + subagent-stats moved to ledgers-line-cap (5,000 rows). v10.36 (audit 2026-11-06 #17): hook-health.jsonl left this rule (lib.js rotates it daily into 7 dated files; the 500-row cut left each dated file only the rows after that day's last session start) and cleanup.jsonl moved to cleanup-log-line-cap (500 rows held ~9 h, the weekly checks read 7 days)"
+    },
+    {
+      "name": "cleanup-log-line-cap",
+      "mode": "line-cap",
+      "path": "logs",
+      "keep_lines": 10000,
+      "files": ["cleanup.jsonl"],
+      "description": "v10.36 (audit 2026-11-06 #17): logs/cleanup.jsonl — the only record of what this engine deleted or trashed — keeps 10,000 rows (~50 rows per session start, ~180 B each: about 10 days of heavy use, ~1.8 MB) so weekly-maintenance step 8 and /observe's 7-day error tally see a week; excluded from the 2 MB size rotation in rotate-chatty-logs.js so this cap is its only bound"
+    },
+    {
+      "name": "ledgers-line-cap",
+      "mode": "line-cap",
+      "path": "logs",
+      "keep_lines": 5000,
+      "files": ["skill-usage.jsonl", "subagent-stats.jsonl", "capability-suggestions.jsonl", "skill-gap.jsonl"],
+      "description": "v10.31 (audit F38): the two usage ledgers /observe, usage-report and drift-proposer trend over keep 5,000 rows (500 rows was ~5 months of skill-usage, too short for a long trend). ~200 B/row → ≤ 1.2 MB each; excluded from the size rotation in rotate-chatty-logs.js so the row cap is the only bound. v10.32: + capability-suggestions.jsonl (hooks/capability-router.js emissions, joined with skill-usage by build-capability-index.js --report)"
+    },
+    {
+      "name": "fast-ledgers-line-cap",
+      "mode": "line-cap",
+      "path": "logs",
+      "keep_lines": 5000,
+      "files": ["local-llm-candidates.jsonl", "delegations.jsonl", "digest-worker.jsonl", "digest-hits.jsonl", "harness-events.jsonl", "local-llm-warm.jsonl"],
+      "description": "v10.31 (audit F38): the six logs that sat outside both caps (local-llm-candidates.jsonl grew fastest, 912 KB/14 d). A row cap, not a size rotation, so the 14-day windows observability.js / scorecard.js / digest-worker.js read never collapse to zero after a rotation: 5,000 rows ≈ 20+ days at today's rates, 0.7–1.3 MB each (measured 2026-11-06). rotate-chatty-logs.js's 2 MB size cap stays as the backstop"
+    },
+    {
+      "name": "backups-trash",
+      "mode": "trash",
+      "interval_hours": 24,
+      "path": "backups",
+      "age_days": 90,
+      "match_all": true,
+      "max_depth": 1,
+      "description": "v10.31 (audit F38): backups/ had no writer and no pruner (42 MB, 1,319 files on 2026-11-05). Top-level pre-*/audit-* folders and dated CLAUDE-/ACTIVE-DIRECTORY-*.md copies older than 90 d move to C:/tmp/trash/backups-trash-<epoch>/ (restorable for 14 d via global-trash-prune). Tonight's audit-2026-11-05/ and pre-merge-2026-11-05/ are months away from the cut"
+    },
+    {
+      "name": "file-history-trash",
+      "mode": "trash",
+      "background": true,
+      "interval_hours": 24,
+      "path": "file-history",
+      "age_days": 30,
+      "max_depth": 2,
+      "description": "v10.31 (audit F38): file-history/<session-uuid>/<hash>@vN are the harness's own per-edit snapshots (48 MB, 3,158 files, no pruner); session-cache-prune already drops sessions after 14 d, so a snapshot older than 30 d belongs to no resumable session. Files move to C:/tmp/trash/file-history-trash-<epoch>/<uuid>/…; empty uuid dirs are left (harmless, harness-owned)"
+    },
+    {
+      "name": "telemetry-dumps-trash",
+      "mode": "trash",
+      "interval_hours": 24,
+      "path": "telemetry",
+      "glob": "1p_failed_events.*.json",
+      "age_days": 14,
+      "max_depth": 1,
+      "description": "v10.31 (audit F38): failed-upload telemetry buffers the harness writes (three 1.25 MB dumps on 2026-11-05); nothing in ATLAS reads them. Older than 14 d → trash"
+    },
+    {
+      "name": "kg-snapshots-keep",
+      "mode": "trash",
+      "interval_hours": 24,
+      "path": "atlas-kg/snapshots",
+      "glob": "*.json",
+      "keep_last": 10,
+      "max_depth": 1,
+      "description": "v10.31 (audit F38): atlas-kg/snapshots/entities-*.json had no retention (12 files, 2.8 MB). Keep the newest 10; older ones → trash"
+    },
+    {
+      "name": "digests-prune",
+      "mode": "age-prune",
+      "path": "cache/digests",
+      "age_days": 14,
+      "match_all": true,
+      "max_depth": 1,
+      "description": "Pre-digests (<sha1>.md), crun archives (run-*.log) and a stale queue older than 14d (v10.16 local-LLM pipeline)"
+    },
+    {
+      "name": "session-hot-prune",
+      "mode": "age-prune",
+      "path": "cache/session-hot",
+      "glob": "*.md",
+      "age_days": 14,
+      "max_depth": 1,
+      "description": "L1 per-CWD session hot cache expires after 14d (was a find in session-start.sh §1; v10.14)"
+    },
+    {
+      "name": "cwd-handoffs-prune",
+      "mode": "age-prune",
+      "path": "handoffs",
+      "glob": "*.md",
+      "age_days": 14,
+      "max_depth": 1,
+      "description": "Per-CWD handoff snapshots (handoffs/<slug>.md) expire after 14d so abandoned projects don't leak (was a find in session-start.sh §1; v10.14). dated-handoffs-prune covers the depth-2 dated files at 30d"
+    },
+    {
+      "name": "scratchpad-prune",
+      "mode": "age-prune",
+      "path": "C:/tmp/claude-scratchpad",
+      "age_days": 14,
+      "match_all": true,
+      "max_depth": 1,
+      "description": "Scratchpad files + top-level dirs older than 14d (was two finds in session-start.sh §8; v10.14)"
+    },
+    {
+      "name": "tmp-artifacts-prune",
+      "mode": "custom",
+      "interval_hours": 24,
+      "script": "hooks/cleanup-rules/prune-tmp-artifacts.js",
+      "description": "Daily: os.tmpdir() claude-ctx/fail-streak/handoff-trigger files >24h, allow-git flags >24h (C:/tmp/claude), action-graph session files >7d, snapshots >7d → C:/tmp/trash/atlas-action-graph-snapshots (was session-start.sh §7i + §8 — eight finds plus a node and a python spawn per start, the last two only to learn the temp-dir paths; v10.14)"
+    },
+    {
+      "name": "atlas-runs-spikes-trash",
+      "mode": "trash",
+      "interval_hours": 24,
+      "path": "../atlas-runs/spikes",
+      "age_days": 14,
+      "age_basis": "changed",
+      "match_all": true,
+      "max_depth": 1,
+      "exclude_re": "^(stop|prompt)-router-p95$",
+      "description": "v10.76 (WP0.5): a spike folder in ~/atlas-runs/spikes with no change anywhere inside it for 14 days moves to C:/tmp/trash/atlas-runs-spikes-trash-<epoch>/, which global-trash-prune deletes 14 days later. stop-router-p95 and prompt-router-p95 hold reports that wait for the user: take a name out of exclude_re when its report is closed. atlas-runs/backups/ has no rule on purpose (plan rule 17)"
     }
   ]
 }

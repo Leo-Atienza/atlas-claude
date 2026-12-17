@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>deck: one source, three outputs</title>
+<meta name="deck-density" content="speaker">
+<meta name="deck-minutes" content="6">
+<link rel="stylesheet" href="../assets/runtime.css">
+<style>
+:root {
+  --paper: #f3efe6; --ink: #16130f; --muted: #5f574c; --accent: #b93c0b; --rule: #d8d0c2;
+  --chart-1: #b93c0b; --chart-2: #16130f; --chart-3: #8a8178; --chart-4: #b45309; --chart-5: #d6cfc4;
+  --font-display: "Bahnschrift", "Segoe UI", sans-serif;
+  --font-body: "Segoe UI", system-ui, sans-serif;
+}
+.slide { background: var(--paper); color: var(--ink); font: 36px/1.35 var(--font-body); padding: 120px 140px; display: flex; flex-direction: column; }
+.slide.dark { background: var(--ink); color: var(--paper); --muted: #b8afa3; }
+.slide h1, .slide h2, .slide p, .slide ul, .slide figure, .slide table { margin: 0; }
+.kicker { font: 600 24px/1.2 var(--font-body); letter-spacing: .08em; text-transform: uppercase; color: var(--accent); }
+.dark .kicker { color: #f08a5d; }
+h1 { font: 700 132px/0.98 var(--font-display); letter-spacing: -.02em; max-width: 1500px; }
+h2 { font: 700 72px/1.06 var(--font-display); letter-spacing: -.01em; max-width: 1560px; }
+.meta, .source { font-size: 22px; color: var(--muted); }
+.s-title { justify-content: space-between; }
+.s-title .meta { display: flex; gap: 56px; }
+.s-statement { justify-content: center; }
+.s-statement p { font: 600 88px/1.1 var(--font-display); max-width: 1580px; }
+.s-statement em { font-style: normal; color: var(--accent); }
+.s-table { gap: 56px; }
+table { border-collapse: collapse; width: 1500px; font-size: 32px; }
+th { text-align: left; font: 600 24px/1.2 var(--font-body); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); padding: 0 24px 18px 0; border-bottom: 2px solid var(--ink); }
+td { padding: 20px 24px 20px 0; border-bottom: 1px solid var(--rule); }
+td.num { text-align: right; font-variant-numeric: tabular-nums; }
+.s-metric { justify-content: center; gap: 28px; }
+.s-metric .figure { font: 700 300px/0.88 var(--font-display); color: var(--accent); letter-spacing: -.03em; }
+.s-metric .label { font-size: 44px; max-width: 1200px; }
+.s-flow { gap: 72px; }
+.flow { display: grid; grid-template-columns: repeat(3, 1fr); gap: 36px; flex: 1; }
+.step { border: 2px solid var(--ink); border-radius: 20px; padding: 48px; display: flex; flex-direction: column; gap: 20px; }
+.step.hot { background: linear-gradient(140deg, #b93c0b, #6e2508); color: #fff; border-color: transparent; }
+.step .n { font: 700 30px/1 var(--font-display); }
+.step h3 { margin: 0; font: 700 52px/1.05 var(--font-display); }
+.step p { font-size: 30px; }
+.s-chart { gap: 36px; }
+.s-chart figure.chart { flex: 1; min-height: 0; font-size: 24px; }
+.chart-label { font-size: 24px; fill: var(--muted); }
+.chart-value { font-size: 26px; font-weight: 600; fill: currentColor; }
+.s-split { display: grid; grid-template-columns: 640px 1fr; gap: 110px; align-items: center; }
+.s-split img { width: 640px; height: 480px; border-radius: 16px; }
+.s-split ul { padding-left: 44px; display: grid; gap: 26px; }
+.s-split li::marker { color: var(--accent); }
+.s-split h2 { margin-bottom: 44px; font-size: 64px; }
+.s-close { justify-content: center; gap: 48px; }
+.s-close code { font: 32px/1.5 Consolas, monospace; color: #f08a5d; }
+</style>
+</head>
+<body>
+<script type="application/json" id="deck-claims">
+[
+  { "claim": "70,071", "source": "gh api repos/hugohe3/ppt-master stargazers_count, 2026-10-28" },
+  { "claim": "49,259", "source": "gh api repos/slidevjs/slidev stargazers_count, 2026-10-28" },
+  { "claim": "31,474", "source": "gh api repos/zarazhangrui/frontend-slides stargazers_count, 2026-10-28" },
+  { "claim": "28,847", "source": "gh api repos/op7418/guizang-ppt-skill stargazers_count, 2026-10-28" },
+  { "claim": "13,130", "source": "git ls-files | wc -l in the ppt-master quarantine clone @6fbac39e, 2026-10-28" }
+]
+</script>
+<main class="deck">
+
+<section class="slide dark s-title" data-slide-id="title" data-layout="title" data-takeaway="One HTML source can give a browser deck, a PDF and an editable PPTX, each checked">
+  <p class="kicker">Claude skill · SK-162</p>
+  <h1>One HTML file. Three honest outputs.</h1>
+  <div class="meta"><span>ATLAS skill build</span><span>28 October 2026</span></div>
+  <aside class="notes">Open with the promise: write the deck once, ship it three ways, and prove each copy looks right before anyone sees it.</aside>
+</section>
+
+<section class="slide s-statement" data-slide-id="problem" data-layout="statement" data-takeaway="Existing tools force a choice between beautiful and editable">
+  <p>Most deck tools make you choose: <em>beautiful in a browser</em>, or editable in PowerPoint.</p>
+  <aside class="notes">HTML-first skills look great but hand you no editable file. PPTX-first skills are editable but heavy, and nobody checks the exported file.</aside>
+</section>
+
+<section class="slide s-table" data-slide-id="field" data-layout="table" data-takeaway="The popular options each cover one output well">
+  <h2>What the field offers today</h2>
+  <table>
+    <thead><tr><th>Repository</th><th>Output</th><th class="num">GitHub stars</th></tr></thead>
+    <tbody>
+      <tr><td>ppt-master</td><td>Editable PPTX from SVG</td><td class="num">70,071</td></tr>
+      <tr><td>Slidev</td><td>HTML, PDF, PPTX</td><td class="num">49,259</td></tr>
+      <tr><td>frontend-slides</td><td>HTML, raster PDF</td><td class="num">31,474</td></tr>
+      <tr><td>guizang-ppt-skill</td><td>HTML only</td><td class="num">28,847</td></tr>
+    </tbody>
+  </table>
+  <p class="source">Source: GitHub API, 28 October 2026</p>
+  <aside class="notes">Stars measure reach, not quality. Walk the outputs column: only one row gives you all three formats, and it is a framework for developer talks.</aside>
+</section>
+
+<section class="slide dark s-metric" data-slide-id="weight" data-layout="metric" data-takeaway="The most complete option is also the heaviest">
+  <p class="kicker">Files in one candidate's checkout</p>
+  <p class="figure">13,130</p>
+  <p class="label">The most complete PPTX pipeline is also the heaviest to carry into every session.</p>
+  <aside class="notes">Most of those files are icons and templates. The point is the weight: a skill should load what the task needs and nothing else.</aside>
+</section>
+
+<section class="slide s-flow" data-slide-id="how" data-layout="flow" data-takeaway="Author once, check the render, export from the same measurements">
+  <h2>Author once. Check the render. Export what passed.</h2>
+  <div class="flow">
+    <div class="step"><span class="n">01</span><h3>Author</h3><p>One HTML file on a fixed 1920 by 1080 stage, with notes and a claims ledger.</p></div>
+    <div class="step hot"><span class="n">02</span><h3>Check</h3><p>Every slide is rendered and measured for overflow, overlap, size, contrast and sources.</p></div>
+    <div class="step"><span class="n">03</span><h3>Export</h3><p>PDF and PPTX come from the same measurements, then the PPTX is rendered and compared.</p></div>
+  </div>
+  <aside class="notes">The middle card has a gradient. In PowerPoint it becomes a picture, but its words stay editable text on top.</aside>
+</section>
+
+<section class="slide s-chart" data-slide-id="stars" data-layout="chart" data-takeaway="Popularity does not track output coverage">
+  <h2>Popularity is not a verdict</h2>
+  <figure class="chart" aria-label="GitHub stars of four slide-deck repositories" data-source="GitHub API, 28 October 2026"
+    data-chart='{"type":"bar","labels":["ppt-master","Slidev","frontend-slides","guizang"],"series":[{"name":"Stars (thousands)","values":[70.1,49.3,31.5,28.8]}],"unit":"k"}'></figure>
+  <p class="source">GitHub stars in thousands. Source: GitHub API, 28 October 2026</p>
+  <aside class="notes">Same numbers as the table, drawn natively. In the PowerPoint file this is a real chart you can edit.</aside>
+</section>
+
+<section class="slide s-split" data-slide-id="checks" data-layout="split" data-takeaway="The checker measures what reviewers usually eyeball">
+  <img src="assets/outputs.svg" alt="An HTML slide turning into three output files">
+  <div>
+    <h2>What the checker measures</h2>
+    <ul>
+      <li>Text that leaves its box or the slide</li>
+      <li>Text that collides with other text</li>
+      <li>Contrast against the rendered backdrop</li>
+      <li>Figures with no source in the ledger</li>
+    </ul>
+  </div>
+  <aside class="notes">Every rule here is measured in a real browser, so the report points at a slide and a pixel count, not a guess.</aside>
+</section>
+
+<section class="slide dark s-close" data-slide-id="try" data-layout="close" data-takeaway="Three commands from draft to checked files">
+  <h2>Three commands from draft to checked files</h2>
+  <p><code>deck check talk.html</code><br><code>deck pdf talk.html</code><br><code>deck pptx talk.html</code></p>
+  <aside class="notes">Close on the loop: check, fix, check again, then export. The export refuses to run on a deck that changed since its last passing check.</aside>
+</section>
+
+</main>
+<script src="../assets/runtime.js"></script>
+</body>
+</html>

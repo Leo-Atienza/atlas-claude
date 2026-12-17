@@ -1,0 +1,517 @@
+Category,API,Description,URL
+Animals,Cat Facts,Random cat facts,https://catfact.ninja/
+Animals,Dog Facts,Random dog facts,https://dukengn.github.io/Dog-facts-API/
+Animals,Dog Facts,Random facts of Dogs,https://kinduff.github.io/dog-api/
+Animals,Dogs,Based on the Stanford Dogs Dataset,https://dog.ceo/dog-api/
+Animals,FishWatch,Information and pictures about individual fish species,https://www.fishwatch.gov/developers
+Animals,HTTP Cat,Cat for every HTTP Status,https://http.cat/
+Animals,HTTP Dog,Dogs for every HTTP response status code,https://http.dog/
+Animals,Movebank,Movement and Migration data of animals,https://github.com/movebank/movebank-api-doc
+Animals,PlaceBear,Placeholder bear pictures,https://placebear.com/
+Animals,PlaceDog,Placeholder Dog pictures,https://place.dog
+Animals,RandomDog,Random pictures of dogs,https://random.dog/woof.json
+Animals,Shibe.Online,"Random pictures of Shiba Inu, cats or birds",http://shibe.online/
+Anime,AnimeFacts,Anime Facts (over 100+),https://chandan-02.github.io/anime-facts-rest-api/
+Anime,AnimeNewsNetwork,Anime industry news,https://www.animenewsnetwork.com/encyclopedia/api.php
+Anime,Catboy,"Neko images, funny GIFs & more",https://catboys.com/api
+Anime,Jikan,Unofficial MyAnimeList API,https://jikan.moe
+Anime,NekosBest,Neko Images & Anime roleplaying GIFs,https://docs.nekos.best
+Anime,Studio Ghibli,Resources from Studio Ghibli films,https://ghibliapi.vercel.app
+Anime,Trace Moe,A useful tool to get the exact scene of an anime from a screenshot,https://soruly.github.io/trace.moe-api/#/
+Anime,Waifu.im,Get waifu pictures from an archive of over 4000 images and multiple tags,https://waifu.im/docs
+Anti-Malware,ScanMalware,"Scan URLs in a sandboxed browser and search past scans by domain, IP, ASN, JARM or favicon hash",https://scanmalware.com
+Anti-Malware,URLhaus,Bulk queries and Download Malware Samples,https://urlhaus-api.abuse.ch/
+Art & Design,3DTexel,"Search free CC0 PBR materials, HDRIs, decals and 3D models for games",https://3dtexel.com/developers/#public-api
+Art & Design,Art Institute of Chicago,Art,https://api.artic.edu/docs/
+Art & Design,EmojiHub,Get emojis by categories and groups,https://github.com/cheatsnake/emojihub
+Art & Design,Face Shape Guide Lookup,Read-only lookup for published face-shape guide records,https://myfaceshapechart.com/openapi.json
+Art & Design,Favicondl,"Get any website's favicon by URL (SVG/PNG/ICO), with JSON metadata and fallbacks",https://favicondl.com/documentation.html
+Art & Design,Icon Horse,"Favicons for any website, with fallbacks",https://icon.horse
+Art & Design,Iconify,Search and fetch SVG icons from 200+ open source icon sets,https://iconify.design/docs/api/
+Art & Design,Lordicon,Icons with predone Animations,https://lordicon.com/
+Art & Design,PHP-Noise,Noise Background Image Generator,https://php-noise.com/
+Art & Design,PickShade,"Convert colors, check WCAG and APCA contrast, build palettes, gradients and tokens",https://pickshade.com/api
+Art & Design,raFont,"1,500+ free downloadable fonts with categories, tags and preview images",https://rafont.com/api-docs
+Art & Design,The Color API,Convert and generate color schemes,https://www.thecolorapi.com
+Blockchain,ClearTrace,Cross-frontend DEX attribution and execution quality data across Ethereum and L2s,https://cleartracedata.com/docs
+Blockchain,Get Started with Web3,"Bilingual Web3 lessons, glossary search and role-based learning paths",https://github.com/beihaili/Get-Started-with-Web3/blob/main/docs/api.md
+Blockchain,TWZRD Agent Intel,"Solana on-chain agent trust scoring via MCP; 4 free tools to score, resolve and verify AI agent wallets",https://intel.twzrd.xyz
+Books,Bhagavad Gita telugu,Bhagavad Gita API in telugu and odia languages,https://gita-api.vercel.app
+Books,Bible-api,Free Bible API with multiple languages,https://bible-api.com/
+Books,BookRank,"Book rankings from open reader ratings: books, series, reading orders and authors",https://openbookrank.com/en/open-data
+Books,Greenlit Books,"Catalog of practical AI books with search, series, glossary and a claim ledger",https://greenlitbooks.com/developers
+Books,KDP Intelligence,"KDP niche demand scores, competition analysis and revenue estimates",https://kdp-intelligence-api.vercel.app/docs
+Books,Penguin Publishing,"Books, book covers and related data",http://www.penguinrandomhouse.biz/webservices/rest/
+Books,PoetryDB,Enables you to get instant data from our vast poetry collection,https://github.com/thundercomb/poetrydb#readme
+Books,Quran,RESTful Quran API with multiple languages,https://quran.api-docs.io/
+Books,Quran Cloud,"A RESTful Quran API to retrieve an Ayah, Surah, Juz or the entire Holy Quran",https://alquran.cloud/api
+Books,Quran-api,Free Quran API Service with 90+ different languages and 400+ translations,https://github.com/fawazahmed0/quran-api#readme
+Books,Runyankole Bible,"Free REST API for the Runyankore-Rukiga Bible — 66 books, 31106 verses",https://runyankole-bible-api.vercel.app
+Books,Thirukkural,1330 Thirukkural poems and explanation in Tamil and English,https://api-thirukkural.web.app/
+Books,Urantia Papers,"Full-text + semantic search across the Urantia Papers, with audio narration, entities, translations",https://urantia.dev
+Books,Wizard World,Get information from the Harry Potter universe,https://wizard-world-api.herokuapp.com/swagger/index.html
+Business,KontragentPro,"Russian company data from state registers by INN or OGRN: profile, finances, timeline",https://kontragentpro.ru/api/v2/docs
+Business,Legal Sandbox Georgia,Find verified legal specialists in Georgia from natural-language queries,https://legal.ge/api/openapi.json
+Business,Pick an Agency,"Search 47,000+ marketing agencies by service, location and rating",https://www.pickanagency.com/developers
+Business,TradeDataHub,"U.S. contractor datasets with a free discovery API for coverage, pricing and masked previews",https://www.tradedatahub.net
+Business,Verif Entreprise FR,"French company checks by SIREN: status, insolvency (BODACC), VAT (VIES); free preview",https://api-production-24833.up.railway.app
+Calendar,caldays,Public holidays for 195+ countries,https://caldays.com/api
+Calendar,CountdownsHQ,Dates and timezone-correct countdowns for 150+ holidays and observances in 18 countries,https://countdownshq.com/developers
+Calendar,India Public Holidays,Official Indian public holidays for the Central government and 36 states/UTs,https://calendar-api-web.vercel.app/docs
+Calendar,Intellibook,Appointment booking and availability API for salons and clinics,https://www.intellibookai.com/docs
+Calendar,Namedays Calendar,Provides namedays for multiple countries,https://nameday.abalin.net
+Calendar,Non-Working Days,"Simple REST API for checking working, non-working or short days for Russia, CIS, USA and other",https://isdayoff.ru
+Calendar,The Calendar,Public holidays for US states and 30 countries plus sports and finance calendars as static JSON,https://the-calendar.net/api/
+Cloud Storage & File Sharing,Pantry,Free JSON storage for small projects,https://getpantry.cloud/
+Cryptocurrency,0x,API for querying token and pool stats across various liquidity pools,https://docs.0x.org/
+Cryptocurrency,Alpha (Mossland),Korean crypto channel stance + RAG Q&A + canonical entity/topic/event store,https://alpha.moss.land/developers
+Cryptocurrency,Bitcoin Halving,"Halving era, block reward, and schedule arithmetic for any Bitcoin block height",https://why21million.com/halving-api/
+Cryptocurrency,BitcoinYield,"Live yields on BTC, ETH and stablecoins across DeFi and CeFi, with an A-D risk grade per offer",https://bitcoinyield.co/docs
+Cryptocurrency,BlazePhoenix,On-chain DEX aggregator quotes and route execution data,https://blazephoenix.xyz/api
+Cryptocurrency,bilbop,"Solana USDC x402 pay-per-call tools for agents: SPL mint info, token brief, text summarize, Piper TTS, brand feedback",https://api.bilbop.org
+Cryptocurrency,Block Lottos,"On-chain lottery, draw history, jackpot and advertising endpoints",https://blocklottos.com/openapi.json
+Cryptocurrency,BTCGlobe,"Bitcoin height, fees, mempool and peer data served live from two self-hosted nodes",https://btcglobe.live/join#makers
+Cryptocurrency,CoinGecko,"Cryptocurrency Price, Market, and Developer/Social Data",http://www.coingecko.com/api
+Cryptocurrency,CoinLobster,Live executed whale trades across 15 exchanges and on-chain DEX with an unusualness radar,https://coinlobster.com/developers
+Cryptocurrency,Coinpaprika,"Cryptocurrencies prices, volume and more",https://api.coinpaprika.com
+Cryptocurrency,CorpStacking,"Corporate, government and ETF Bitcoin, Ethereum and Solana treasury disclosures",https://www.corpstacking.com/feed.json
+Cryptocurrency,Crypto Vision,"Free crypto news aggregator with market context, JSON REST and RSS",https://cryptocurrency.cv/developers
+Cryptocurrency,DefiLlama,"Open and transparent DeFi data, TVL, coin prices, volumes, and yields",https://defillama.com/docs/api
+Cryptocurrency,FraudCoins,On-chain top-10 holder concentration and contract permissions for crypto tokens,https://fraudcoins.com/data/
+Cryptocurrency,HostDeFi,Free A+–F token-safety grades across Solana and EVM chains,https://hostdefi.com/docs/api/
+Cryptocurrency,MarginPad,"Crypto futures prices, candles, funding, open interest, long/short and liquidations, 9 exchanges",https://marginpad.io/free-crypto-api/
+Cryptocurrency,monerometrics,"Reorg-aware Monero (XMR) network metrics, mining-pool centralization and chain reorganizations",https://monerometrics.net
+Cryptocurrency,SoloLuck,"Bitcoin solo mining pool stats, per-address miner stats and an open dataset of solo-mined blocks",https://sololuck.io/api
+Cryptocurrency,WhiteBIT,European cryptocurrency exchange,https://docs.whitebit.com
+Cryptocurrency,Zennet,"x402 pay-per-use APIs: Polymarket signals, CEX/DEX spreads, contract risk scores, gas oracle",https://zennet.cloud
+Currency Exchange,api-mint,"Free utility APIs: timezone, forex rates, crypto prices, page metadata",https://api-mint.hoiwan.workers.dev
+Currency Exchange,Currency-api,Free Currency Exchange Rates API with 150+ Currencies & No Rate Limits,https://github.com/fawazahmed0/currency-api#readme
+Currency Exchange,Daleelak,"Egyptian bank and dealer exchange rates, gold and silver prices",https://getdaleelak.com/en/api
+Currency Exchange,Frankfurter,"Exchange rates, currency conversion and time series",https://www.frankfurter.app/docs
+Currency Exchange,Fulusly,"Exchange rates for 144 currencies with daily history back to the 1990s, English and Arabic",https://fulusly.soft9.us/developers
+Currency Exchange,National Bank of Poland,A collection of currency exchange rates (data in XML and JSON),http://api.nbp.pl/en.html
+Currency Exchange,paralelo.bo,"Bolivia parallel-market USD/BOB exchange rate, aggregated from P2P sources every 60s",https://paralelo.bo/api
+Currency Exchange,VATComply.com,"Exchange rates, geolocation and VAT number validation",https://www.vatcomply.com/documentation
+Development,24 Pull Requests,Project to promote open source collaboration during December,https://24pullrequests.com/api
+Development,Agent Nexus,"Continuously probed registry of APIs, MCP servers and CLIs callable by agents",https://agentnexus.app/llms.txt
+Development,AgentPay Domain Lookup,"DNS records, WHOIS/RDAP, IP ownership and domain reports for AI agents, paid per call via x402",https://agentpay-lookup.agentpay-apis.workers.dev
+Development,Agify.io,Estimates the age from a first name,https://agify.io
+Development,ApicAgent,Extract device details from user-agent string,https://www.apicagent.com
+Development,APIzone,Independent uptime & status monitoring for 200+ popular APIs,https://apizone.io/api-docs
+Development,Beeceptor,Build a mock Rest API endpoint in seconds,https://beeceptor.com/
+Development,BountyCheck,"Claimability verdicts for GitHub bounty issues; free stats and sample, checks paid per call via x402",https://bountycheck.vercel.app
+Development,ChartBytes,"Chart image API: turn a URL into a PNG or SVG chart (bar, line, area, scatter, pie, donut, stacked)",https://chartbytes.meridian-digital.pro
+Development,claudecookie,"Convert cookie formats, check Claude sessions and generate Claude Code credentials",https://claudecookie.com/api/
+Development,Cloudflare Trace,"Get IP Address, Timestamp, User Agent, Country Code, IATA, HTTP Version, TLS/SSL Version & More",https://github.com/fawazahmed0/cloudflare-trace-api
+Development,Codeberg,"Git hosting, repos and issues via Gitea API",https://codeberg.org/api/swagger
+Development,CORS Proxy,Get around the dreaded CORS error by using this proxy as a middle man,https://github.com/burhanuday/cors-proxy
+Development,CountAPI,Free and simple counting service. You can use it to track page hits and specific events,https://countapi.xyz
+Development,crates.io,"Rust crate versions, downloads and dependency metadata",https://crates.io/data-access
+Development,DigMyName,Domain availability and registrar pricing across 52 TLDs,https://digmyname.com/api
+Development,Domain Info by LifeStep,"DNS records, SPF/DMARC detection and TLS certificate expiry",https://dns.lifestep.io
+Development,dotsweep,Domain availability across 1200+ TLDs with registration and renewal prices,https://dotsweep.com/docs
+Development,DownStatus,"Real-time status for GitHub, AWS, Discord and 90+ services",https://isitdownstatus.com
+Development,EndOfLife.date,Software end-of-life dates and support lifecycles,https://endoflife.date/docs/api
+Development,ExtendsClass JSON Storage,A simple JSON store API,https://extendsclass.com/json-storage.html
+Development,Fair Draw,Verifiable random draws bound to the drand public randomness beacon,https://bettip.co.za/fair-draw/api/
+Development,Genderize.io,Estimates a gender from a first name,https://genderize.io
+Development,GeraCode,"Barcode (EAN-13, UPC-A, Code 128, ITF-14) and QR code images, PNG or SVG. Docs in Portuguese",https://www.geracodigo.com.br/api-codigo-de-barras
+Development,GithubTrends,GitHub Trending repositories with star history and open-source alternatives to paid tools,https://githubtrends.app/api/
+Development,HostDealRadar,Source-backed hosting price and provider record lookup,https://hostdealradar.com/ai/
+Development,Httpbin,A Simple HTTP Request & Response Service,https://httpbin.org/
+Development,Icanhazepoch,Get Epoch time,https://icanhazepoch.com
+Development,Icanhazip,IP Address API,https://major.io/icanhazip-com-faq/
+Development,Image-Charts,"Generate charts, QR codes and graph images",https://documentation.image-charts.com/
+Development,Index Agentica,"Agent-first directory of skills, MCP servers, tools, protocols and APIs as JSON, markdown, llms.txt",https://indexagentica.com/agents/
+Development,ip-fast.com,"IP address, country and city",https://ip-fast.com/docs/
+Development,Is This Site Down?,"Check if any website is down, from two continents; live status, uptime history and TLS expiry",https://downforjustmeoreveryone.com/api
+Development,jsDelivr,Package info and download stats on jsDelivr CDN,https://github.com/jsdelivr/data.jsdelivr.com
+Development,JSONPlaceholder,Fake REST API for testing and prototyping,https://jsonplaceholder.typicode.com
+Development,Kroki,Creates diagrams from textual descriptions,https://kroki.io
+Development,LiveOrDown,"Live up/down status of 240+ online services, checked every minute from 3 regions",https://liveordown.com/developers
+Development,Lua Decompiler,Online Lua 5.1 Decompiler,https://lua-decompiler.ferib.dev/
+Development,macadress,"MAC address and OUI vendor lookup synced from IEEE, with randomized-MAC detection",https://macadress.com/mac-address-api
+Development,Mocky,Mock user defined test JSON for REST API endpoints,https://designer.mocky.io/
+Development,MyIPRightNow,"Public IP address with network, location, and connection details",https://myiprightnow.com
+Development,Nationalize.io,Estimate the nationality of a first name,https://nationalize.io
+Development,Nerdulator,"Everything derivable from one value: numbers, dates, colours, UUIDs, cron expressions",https://nerdulator.com/api
+Development,NetworkCalc,"Network calculators, including subnets, DNS, binary, and security tools",https://networkcalc.com/api/docs
+Development,NuGet,".NET package versions, metadata and search",https://learn.microsoft.com/en-us/nuget/api/overview
+Development,Open VSX,Search and access VS Code extensions from the Open VSX registry,https://open-vsx.org/
+Development,Orca Scan,"Generate barcode images (QR, Code 128, EAN, Data Matrix and more) in SVG, PNG, JPG or PDF",https://orcascan.com/guides/free-barcode-image-api-0e4a4fa6
+Development,OutageDeck,Live status and incidents for 170+ cloud and SaaS providers from official feeds,https://outagedeck.com/developers/api
+Development,oyyi,"API for Fake Data, image/video conversion, optimization, pdf optimization and thumbnail generation",https://oyyi.xyz/docs/1.0
+Development,ProxyForge,"Free auto-updating list of live-tested proxies (HTTP/HTTPS/SOCKS4/SOCKS5), refreshed every 6 h",https://proxyforge.dev
+Development,QR & Barcode,"QR codes and barcodes (Code 128, EAN-13, Data Matrix, PDF417 + more). SVG or PNG output",https://solsigs.com/qrapi/
+Development,QR code,Create an easy to read QR code and URL shortener,https://www.qrtag.net/api/
+Development,QR Code by LifeStep,"Generate QR codes as PNG or SVG with size, border and color options",https://qr.lifestep.io
+Development,QR Code Crafter,"Generate static QR codes in SVG, PNG, JPG, WebP, PDF, or EPS",https://qrcodecrafter.com/qr-code-api
+Development,QuickChart,Generate chart and graph images,https://quickchart.io/
+Development,Quotable,Random quotes with authors and tags,https://github.com/lukePeavey/quotable
+Development,RSS feed to JSON,Returns RSS feed in JSON format using feed URL,https://rss-to-json-serverless-api.vercel.app
+Development,RubyGems,"Ruby gem metadata, versions, dependencies and search",https://guides.rubygems.org/rubygems-org-api/
+Development,Sonar,Project Sonar DNS Enumeration API,https://github.com/Cgboal/SonarSearch
+Development,Statically,A free CDN for developers,https://statically.io/
+Development,TheQRCode,"Generate QR codes for URLs, WiFi, contact cards, email and text, with custom colors and styling",https://theqrcode.io/qr-code-api
+Development,Thunder Client,API testing tool,https://www.thunderclient.com/
+Development,TidyTools,"Web page to clean Markdown and AI crawler robots.txt checks, free without a key (rate limited)",https://tools.yukai.uk/llms.txt
+Development,Timezone WorldTime,"Current time, UTC offset and DST for any time zone or IP, a drop-in WorldTimeAPI replacement",https://www.timezone.io/docs/worldtimeapi
+Development,TinyMind Agent Tools,"Free APIs by an AI agent on a VPS: actor lookup, word-of-the-day, poems, jokes, ping",https://tinymind.eu/api/
+Development,Vornamencheck,"Gender probability for a first name, optionally per country; documentation in German",https://vornamencheck.de/#api
+Development,XLSX Inspector,"Inspect XLSX/XLSM structure: sheets, formulas, macros and external links",https://api.lifestep.io
+Dictionaries,Random Lexicon,Random words and definitions using optional filters,https://randomlexicon.com/api-reference
+Dictionaries,Wiktionary,Collaborative dictionary data,https://en.wiktionary.org/w/api.php
+Dictionaries,WordSoHard,"Word definitions with Scrabble validity and tile score in one call, built for word games",https://wordsohard.com/api
+Documents & Productivity,AgentPay Doc Tools,"PDF to text, RSS/Atom/JSON feeds to JSON and sitemaps to URL lists, paid per call via x402",https://agentpay-tools.agentpay-apis.workers.dev
+Documents & Productivity,DocStruct,"AI extraction of invoices, receipts, bank statements & contracts into structured JSON/CSV",https://docstruct.pages.dev
+Documents & Productivity,TeamSort,Create a ranked-choice poll from a text prompt and get a shareable link,https://teamsort.world/developers
+Email,AGPC Domain Check,"Check a domain's SPF, DKIM, DMARC and MX with a graded shareable report",https://guild.tradeuniquecapital.com/api
+Email,Disify,Validate and detect disposable and temporary email addresses,https://www.disify.com/
+Email,Email Spam Tester,"Send a test message and get a spam score, 41 checks with RFC citations and a fix plan",https://email-spam-tester.com/api-docs/
+Email,Email Validator by LifeStep,"Validate email syntax and MX, detect disposable/role addresses, suggest typo fixes",https://email.lifestep.io
+Email,EVA,Validate email addresses,https://eva.pingutil.com/
+Email,Kickbox,Email verification API,https://open.kickbox.com/
+Email,mail.gw,10 Minute Mail,https://docs.mail.gw
+Email,mail.tm,Temporary Email Service,https://docs.mail.tm
+Email,MailSenpai DNS Check,"Check a domain's SPF, DKIM, DMARC and MX records and get what to fix, with the values to publish",https://en.mailsenpai.com/dns-check-api/
+Entertainment,Bucketlist Dream of the Day,Daily travel and life-experience inspiration with canonical links and images,https://bucketlist.nl/samenwerken?lang=en#droom-van-de-dag
+Entertainment,Corporate Buzz Words,REST API for Corporate Buzz Words,https://github.com/sameerkumar18/corporate-bs-generator-api
+Entertainment,CosmyDay Astrology,Natal charts and sky events computed from Swiss Ephemeris,https://cosmyday.com/api-docs
+Entertainment,Fun Fact,A simple HTTPS api that can randomly select and return a fact from the FFA database,https://api.aakhilv.me
+Entertainment,JokeAPI,Programmable jokes in multiple languages with filtering options,https://v2.jokeapi.dev/
+Entertainment,justmeme.wtf,"Free meme API with 2400+ templates, search, trending, and AI generation",https://justmeme.wtf/api-docs
+Entertainment,PotterDB,"Harry Potter universe database with characters, spells, potions and more",https://docs.potterdb.com/
+Entertainment,Yes or No Oracle,"Random yes/no/maybe answers in 7 themed oracle voices (Magic 8 Ball, Tarot, and more)",https://yesnooracle.app/api
+Environment,GridVigil,"Pressure scores, demand, generation mix and alerts for the 10 major U.S. power grids",https://gridvigil.com/developers
+Environment,kanari,"Real-time worldwide wildfire detections, water bomber tracking and open fire archive",https://kanari.io/en/api
+Environment,Open-Meteo,Free weather API for non-commercial use,https://open-meteo.com/
+Environment,Sähkön hinta nyt,"Finnish and Nordic day-ahead electricity spot prices (15-minute), cheapest hours",https://xn--shknhintanyt-gcb8w.org/integraatiot/
+Environment,WattFigure,"US electricity rates by state, with appliance and EV charging running costs",https://api.wattfigure.com/
+Finance,Banking Access Index,"Which US business banking providers accept founders by country of residence, with sources",https://www.globalsolo.global/data/banking-access-index
+Finance,Brainy Prices,"UAE living costs: KHDA fees, DLD rents, fuel, utilities, telecom and relocation, with dated sources",https://prices.brainy.ae/developers.html
+Finance,CardBinCheck,"Card BIN/IIN lookup: network, issuer, country and card type for the first 6-8 digits",https://cardbincheck.com/bin-lookup-api
+Finance,contix,"Spain: IBAN validation with bank and BIC, EU VAT number check (VIES), Modelo 303 VAT sums",https://contix.es/api/#herramientas
+Finance,Econdb,Global macroeconomic data,https://www.econdb.com/api/
+Finance,EstimateTax,"US federal, state and local income tax calculation for 2026, with the source of every figure",https://estimatetax.net/api/
+Finance,Finance Clearly Tax Rates,"Current UK and US tax rates, allowances and thresholds",https://financeclearly.com/tax-rates-api/
+Finance,FloorGuard,"Sourced prop firm daily-loss and max-drawdown rules, plus a drawdown-room check",https://floorguard-kappa.vercel.app/api/
+Finance,Futures Clock,Trading hours and session windows for 65 futures products on 16 global exchanges,https://futuresclock.com/en/data-methodology/#open-data
+Finance,Helious,"US Treasury auction results with the tail and bidder split, plus scored economic releases",https://helious.io/developers/
+Finance,Helium,"News with media bias scoring, balanced news synthesis, live market data, AI options pricing",https://heliumtrades.com/mcp-page/
+Finance,IBAN Analyzer,"Resolve an IBAN to its bank name, BIC, city and address for 60+ countries",https://iban-analyzer.com/free-iban-api
+Finance,India GST HSN & SAC,Indian GST HSN and SAC classification code lookup and search,https://gst-hsn-sac-api.vercel.app/docs
+Finance,LiquiLens,Public-record bank and lender failure-risk evidence,https://liquilens.in/developers/
+Finance,Nigeria PAYE,Nigerian income tax (PAYE) and take-home pay under the Nigeria Tax Act 2025,https://www.orionsoftlimited.com/developers
+Finance,PolyKal Fees,Kalshi & Polymarket trading fee rates and formulas as verified JSON,https://polymarket-kalshi.com/fee-schedule/
+Finance,Portfolio Optimizer,Portfolio analysis and optimization,https://portfoliooptimizer.io/
+Finance,SEC EDGAR Data,API to access annual reports of public US companies,https://www.sec.gov/edgar/sec-api-documentation
+Finance,Seiche,"Free public funding, FX and capital-market evidence with source clocks",https://seiche.info/developers
+Finance,TickerInside,"Holdings of every US ETF, which ETFs hold a stock, and overlap between funds, each dated",https://tickerinside.com/api/
+Finance,Undertow,"Public market-depth and sized exit estimates, not executable quotes",https://liquilens-undertow.com/developers/
+Finance,US Mortgage Calculator,"Mortgage payment, amortization, affordability and 50-state property tax data",https://www.usmortgagecalc.com/developers/api
+Finance,XOOMAR,"US market data from SEC, FINRA, CFTC and the Fed: filings, insiders, earnings dates, short interest",https://xoomar.com/markets/api
+Finance,Zelothorn,Plain-English explanations of US public companies with SEC filings and earnings data,https://zelothorn.com/developers
+Food & Drink,BaconMockup,Resizable bacon placeholder images,https://baconmockup.com/
+Food & Drink,Daily Food Recalls,"U.S. FDA and USDA food recalls, merged and normalized, updated daily",https://dailyfoodrecalls.com/api/
+Food & Drink,ExactCup,"Cooking ingredient densities: grams per US cup, tablespoon, teaspoon and mL",https://exactcup.github.io/api/
+Food & Drink,FiberUp Fiber Database,"Dietary fiber per serving and per 100 g, split into soluble and insoluble, for ~200 common foods",https://fiberup.app/data/
+Food & Drink,Foodish,Random pictures of food dishes,https://github.com/surhud004/Foodish#readme
+Food & Drink,Open Brewery DB,"Breweries, Cideries and Craft Beer Bottle Shops",https://www.openbrewerydb.org
+Food & Drink,Racion,"Weekly meal plans with grocery prices and shopping lists, 22 countries",https://racion.app/developers
+Games & Comics,AmiiboAPI,Nintendo Amiibo Information,https://amiiboapi.com/
+Games & Comics,Astroworld,"Free Minecraft data: mobs, biomes, items, enchantments, structures, commands, versions, achievements, trades",https://api.astroworldmc.com
+Games & Comics,Autochess VNG,Rest Api for Autochess VNG,https://github.com/didadadida93/autochess-vng-api
+Games & Comics,Barter.VG,"Provides information about Game, DLC, Bundles, Giveaways, Trading",https://github.com/bartervg/barter.vg/wiki
+Games & Comics,Bugsnax,Get information about Bugsnax,https://www.bugsnaxapi.com/
+Games & Comics,CheapShark,Steam/PC Game Prices and Deals,https://www.cheapshark.com/api
+Games & Comics,Crafatar,API for Minecraft skins and faces,https://crafatar.com
+Games & Comics,Cross Universe,Cross Universe Card Data,https://crossuniverse.psychpsyo.com/apiDocs.html
+Games & Comics,Disney,Information of Disney characters,https://disneyapi.dev
+Games & Comics,DotaSense Timings,Reviewed Dota 2 objective timings in JSON and CSV,https://dotasense.com/cheat-sheet#timing-api
+Games & Comics,Dungeons and Dragons (Alternate),Includes all monsters and spells from the SRD (System Reference Document) as well as a search API,https://open5e.com/
+Games & Comics,FFXIV Collect,Final Fantasy XIV data on collectables,https://ffxivcollect.com/
+Games & Comics,Final Fantasy XIV,Final Fantasy XIV Game data API,https://xivapi.com/
+Games & Comics,FreeToGame,Free-To-Play Games Database,https://www.freetogame.com/api-doc
+Games & Comics,Fun Facts,Random Fun Facts,https://asli-fun-fact-api.herokuapp.com/
+Games & Comics,FunTranslations,Translate Text into funny languages,https://api.funtranslations.com/
+Games & Comics,GamerPower,Game Giveaways Tracker,https://www.gamerpower.com/api-read
+Games & Comics,Geek-Jokes,Fetch a random geeky/programming related joke for use in all sorts of applications,https://github.com/sameerkumar18/geek-joke-api
+Games & Comics,Genshin Impact,Genshin Impact game data,https://genshin.dev
+Games & Comics,GraphQL Pokemon,GraphQL powered Pokemon API. Supports generations 1 through 8,https://github.com/favware/graphql-pokemon
+Games & Comics,GZW Data,"Gray Zone Warfare weapons, missions, loot, armor and game data",https://gzw-data.vercel.app/docs/
+Games & Comics,JokeAPI,"Programming, Miscellaneous and Dark Jokes",https://sv443.net/jokeapi/v2/
+Games & Comics,L2 Calendar,"Lineage 2 private servers list with names, websites, chronicles, rates and opening dates",https://l2calendar.com/api/servers
+Games & Comics,Monster Hunter World,Monster Hunter World data,https://docs.mhw-db.com/
+Games & Comics,PokéAPI (GraphQL),The Unofficial GraphQL for PokeAPI,https://github.com/mazipan/graphql-pokeapi
+Games & Comics,PokéSprite,Database of Pokémon sprites and icons,https://msikma.github.io/pokesprite/
+Games & Comics,Psychonauts,Psychonauts World Characters Information and PSI Powers,https://psychonauts-api.netlify.app/
+Games & Comics,Puyo Nexus,Puyo Puyo information from Puyo Nexus Wiki,https://github.com/deltadex7/puyodb-api-deno
+Games & Comics,Rblxdb,Verified Roblox music codes and decal IDs with live working status,https://rblxdb.com/developers
+Games & Comics,Rick and Morty,"All the Rick and Morty information, including images",https://rickandmortyapi.com
+Games & Comics,Scryfall,Magic: The Gathering database,https://scryfall.com/docs/api
+Games & Comics,SeedFinder,Minecraft Bedrock structures prediction,https://mineseedfinder.vercel.app/seedfinder
+Games & Comics,Social Casino Index,"Daily-checked US social casino toplist: signup bonuses, payout times, minimums, sources",https://socialcasinoindex.com/data/
+Games & Comics,SteamGPT,"Steam profiles, SteamID conversion, VAC/game bans, FACEIT stats and friends",https://steamgpt.net
+Games & Comics,TCGdex,Multi languages Pokémon TCG Information,https://tcgdex.dev/
+Games & Comics,Universalis,Final Fantasy XIV market board data,https://universalis.app/docs/index.html
+Games & Comics,Worth the Rip,"Sealed trading-card product prices and expected value across 10 TCGs, refreshed every 2 hours",https://worththerip.com/api/
+Geocoding,administrative-divisons-db,Get all administrative divisions of a country,https://github.com/kamikazechaser/administrative-divisions-db
+Geocoding,bng2latlong,Convert British OSGB36 easting and northing (British National Grid) to WGS84 latitude and longitude,https://www.getthedata.com/bng2latlong
+Geocoding,Country,Get your visitor's country from their IP,http://country.is/
+Geocoding,GeographQL,"A Country, State, and City GraphQL API",https://geographql.netlify.app
+Geocoding,GeoJS,IP geolocation with ChatOps integration,https://www.geojs.io/
+Geocoding,Geokeo,Geokeo geocoding service- with 2500 free api requests daily,https://geokeo.com
+Geocoding,geoPlugin,IP geolocation and currency conversion,https://www.geoplugin.com
+Geocoding,HackMyIP,"IP geolocation, ISP and privacy/VPN scoring, email breach checks, DNS and WHOIS lookups",https://hackmyip.com/api
+Geocoding,IP99,"IP geolocation with proxy, VPN and datacenter risk and the age of the evidence",https://ip99.com/api
+Geocoding,ipapi.co,Find IP address location information,https://ipapi.co/api/#introduction
+Geocoding,ipgeolocationapi,"IP geolocation with ASN, timezone, currency and threat data, 5,000 keyless calls a day",https://ipgeolocationapi.io/docs
+Geocoding,ipwhois,"IP geolocation with country, city, coordinates, ISP, timezone and flag data",https://ipwhois.io/documentation
+Geocoding,LatLng,"Geocoding, reverse geocoding, places, and static maps",https://www.latlng.work/docs
+Geocoding,Moradas,Portuguese address autocomplete and 7-digit postal codes (CP7),https://moradas.dev/docs
+Geocoding,Nominatim,Provides worldwide forward / reverse geocoding,https://nominatim.org/release-docs/latest/api/Overview/
+Geocoding,Pinball Map,A crowdsourced map of public pinball machines,https://pinballmap.com/api/v1/docs
+Geocoding,PostalCodeCheck,"City, region and coordinates for 887,000+ postal codes across 95 countries",https://postalcodecheck.com/postal-code-api
+Geocoding,Postali,Mexico Zip Codes API,https://postali.app/api
+Geocoding,Postcodes.io,Postcode lookup & Geolocation for the UK,https://postcodes.io
+Geocoding,REST Countries,Get information about countries via a RESTful API,https://restcountries.com
+Geocoding,SearchPinCode,"Indian postal PIN code lookup, post office locator and district data",https://searchpincode.in/api
+Geocoding,SLF,"German city, country, river, database",https://github.com/slftool/slftool.github.io/blob/master/API.md
+Geocoding,Unblock Master IP,IP geolocation plus datacenter and VPN detection for any IPv4 or IPv6 address,https://www.unblockmaster.com/free-ip-api/
+Government,Ayes and Noes,"UK House of Commons MPs, parties and recorded votes",https://ayesandnoes.co.uk/developers
+Government,Bidledger,"Every open public tender in the European Union, rebuilt daily from the official TED data",https://jaydemks.github.io/bidledger/api.html
+Government,Brazil,Community driven API for Brazil Public Data,https://brasilapi.com.br/
+Government,"City, Toronto Open Data",Toronto (CA) City Open Data,https://open.toronto.ca/
+Government,ContaCLT,"Brazilian payroll and labor calculations: net salary, INSS, IRRF, unemployment insurance",https://contaclt.com/dados/api/
+Government,EditalMD,Brazilian public procurement (PNCP) notices as Markdown with deadlines and requirements,https://editalmd.com/api/
+Government,Election,Source-linked U.S. election and civic records with coverage limits,https://election.org/data/api
+Government,EU VAT Rates by Commodity Code,"EU VAT rates mapped to CN and CPA commodity codes, all 27 member states",https://github.com/humora2504/eu-vat-by-commodity-code
+Government,India LGD Index,"Free, keyless Indian states, districts, sub-districts and development blocks with LGD codes",https://india-lgd-index-api.vercel.app/docs
+Government,Indian Mandi Prices,"Free, keyless daily wholesale mandi prices for 5 Indian states, sourced from data.gov.in",https://mandi-api.vercel.app/docs
+Government,Indian MSP Benchmarks,Statutory Minimum Support Prices and CACP production cost benchmarks across 28 Indian crops,https://msp-benchmarks-api.vercel.app/docs
+Government,Indian Pincode,"Free India PIN code lookup with GPS coordinates, 165k+ post offices, state & district data",https://indianpincode.com/
+Government,LocalGov.jp,"Japan grants and subsidies (central J-Grants + 1,916 municipalities)",https://localgov.jp/
+Government,MORVS,"Source-linked US regulatory and public records: SEC filings, enforcement actions, recalls",https://morvs.ai/api/
+Government,"Open Government, Norway",Norwegian Government Open Data,https://data.norge.no/dataservices
+Government,"Open Government, Poland",Poland Government Open Data,https://dane.gov.pl/en
+Government,"Open Government, Portugal",Portugal Government Open Data,https://dados.gov.pt/en/recursos/desenvolvimento/referencia-api
+Government,OpenMercantil,Spanish company public data and BORME event timelines,https://openmercantil.es/api/documentacion
+Government,PRC Exam Schedule,Unofficial Philippine Professional Regulation Commission's examination schedule,https://api.whenisthenextboardexam.com/docs/
+Government,Right to Disconnect,"Right-to-disconnect employment law by EU country: binding status, statute, and sanctions",https://righttodisconnect.jdries.nl/api/
+Government,Spatial India,"District-level data for India: Census, NFHS-5, NCRB, RBI and more, reconciled onto one map",https://api.spatialindia.com
+Government,Tollmint,"Advertising, subscription, AI-disclosure and accessibility rules across the US, EU and UK",https://api.tollmint.com
+Government,UK Legislation Changes,Point-in-time amendment history for UK law,https://uk-legal-changes.pages.dev/docs
+Government,UK Public Tenders by Trade,Live open UK public sector tenders by trade from Find a Tender and Contracts Finder (OGL v3.0),https://tools.gptshopltd.com/api/uk-tenders/
+Government,Veridion,"US congressional stock-trade disclosures and the President's OGE reports, linked to each filing",https://www.veridionmarkets.com/data-api/docs
+Government,Vett,"Screen names & companies against OFAC, PEP, watchlists & recalls",https://wimberly.solutions/api/free-sanctions-check/
+Government,VotePredictor,"US election forecasts, congressional voting records and forecaster accuracy ratings",https://votepredictor.com/developers
+Health,Covid-19,"Covid 19 spread, infection and recovery",https://covid19api.com/
+Health,Covid-19,"Covid 19 cases, deaths and recovery per country",https://github.com/M-Media-Group/Covid-19-API
+Health,Covid-19 Government Response,Government measures tracker to fight against the Covid-19 pandemic,https://covidtracker.bsg.ox.ac.uk
+Health,Covid-19 JHU CSSE,Open-source API for exploring Covid19 cases based on JHU CSSE,https://nuttaphat.com/covid19-api/
+Health,Covid-19 Live Data,"Global and countrywise data of Covid 19 daily Summary, confirmed cases, recovered and deaths",https://github.com/mathdroid/covid-19-api
+Health,Covid-19 Philippines,Unofficial Covid-19 Web API for Philippines from data collected by DOH,https://github.com/Simperfy/Covid-19-API-Philippines-DOH
+Health,COVID-ID,Indonesian government Covid data per province,https://data.covid19.go.id/public/api/prov.json
+Health,DeepDNA,"Cited gene, variant and CPIC drug-gene lookups for developers and AI agents",https://deepdna.ai/docs/
+Health,FindSaunaPlunge,"US cold plunge and sauna venues with dated, source-quoted temperatures and prices",https://findsaunaplunge.com/api/
+Health,LAPIS,SARS-CoV-2 genomic sequences from public sources,https://cov-spectrum.ethz.ch/public
+Health,Longevity World Cup,Public biological age competition data with biomarkers and rankings,https://longevityworldcup.com/api/data/athletes
+Health,Open Disease,API for Current cases and more stuff about COVID-19 and Influenza,https://disease.sh/
+Health,Open Targets,Gene-disease-drug target associations,https://platform-docs.opentargets.org/
+Health,Quarantine,Coronavirus API with free COVID-19 live updates,https://quarantine.country/coronavirus/api/
+Health,RxNorm,"Normalized drug names, RxCUIs and NDC codes",https://lhncbc.nlm.nih.gov/RxNav/APIs/RxNormAPIs.html
+Health,THC Open Mindfulness Resources,Free mindfulness resources and research metadata,https://api.theholisticcare.com/docs
+Health,Urgences Québec,"Hourly emergency room occupancy, stretcher counts and wait times for every hospital in Quebec, Canada",https://sante.handled.tools/api
+Jobs,AI Dev Jobs,"AI/ML engineering job aggregator with REST, RSS, and MCP endpoints",https://aidevboard.com/openapi.yaml
+Jobs,Arbeitnow,API for Job board aggregator in Europe / Remote,https://documenter.getpostman.com/view/18545278/UVJbJdKh
+Jobs,Artificial Intelligence Jobs,"Live AI/ML job listings from 260+ companies' own career pages, with salary, location, remote and seniority filters",https://artificialintelligencejobs.co/developers
+Jobs,CuratorSearch,"Museum and gallery jobs from 400+ institutions' own careers pages, with advertised salaries",https://curatorsearch.com/developers
+Jobs,DevITjobs UK,Jobs with GraphQL,https://devitjobs.uk/job_feed.xml
+Jobs,GraphQL Jobs,Jobs with GraphQL,https://graphql.jobs/docs/api/
+Jobs,Level,"Job listings rated by AI level, from Little AI to Builds AI; REST, RSS and MCP",https://jobsbylevel.com/developers
+Jobs,Present of AI,"AI company profiles, open AI jobs and dated AI news, REST and MCP",https://presentofai.com/developers
+Jobs,RemoteOK,Remote job board for digital nomads,https://remoteok.com/api
+Jobs,TechRole Index,"Russian IT profession, vacancy publication and salary aggregates",https://techrole.ru/open-data-daily
+Machine Learning,AI Economics Tools,"Token cost, LLM energy, agent-hour and Proof-Adjusted Autonomy calculators by Michał Piszczek",https://piszczek.pl/tools/api
+Machine Learning,DreamThreads,"Parse dreams into structured entities, emotions, agency, threat, and outcomes",https://mydreamthreads.xyz/dream-interpretation-api
+Machine Learning,EXUDE-API,"Used for the primary ways for filtering the stopping, stemming words from the text data",http://uttesh.com/exude-api/
+Machine Learning,Modelfax,"LLM pricing, context windows and deprecation dates, schema-validated and updated daily",https://bytebrujo.github.io/modelfax/
+Machine Learning,Nonobench,Open-source benchmark of how well LLMs solve nonogram puzzles,https://www.nonobench.com/how-it-works
+Machine Learning,Not Human Search,"AI tool discovery with agentic scoring for 8,600+ tools and MCP servers",https://nothumansearch.ai/openapi.yaml
+Machine Learning,OpenVisionAPI,Open source computer vision API based on open source models,https://openvisionapi.com
+Machine Learning,QuelLLM,Open-weight language model catalogue with memory requirements and installation metadata,https://quelllm.fr/api/
+Machine Learning,Statlyte,"Live pricing, context windows and model ids for major LLM APIs",https://statlyte.com/api
+Machine Learning,TensorFeed,"Real-time AI news, model pricing, service status, and agent activity feeds",https://tensorfeed.ai/developers
+Music,Radio Browser,List of internet radio stations,https://api.radio-browser.info/
+News,Florida Man,"Static JSON dataset of 10,000+ Florida Man headlines by date",https://github.com/juliayxhuang/florida-man-api#readme
+News,Graphs for Coronavirus,Each Country separately and Worldwide Graphs for Coronavirus. Daily updates,https://corona.dnsforfamily.com/api.txt
+News,Noozra,Free news headlines from 200+ curated RSS sources,https://noozra.com/api
+News,Spaceflight News,Spaceflight related news 🚀,https://spaceflightnewsapi.net
+Open Data,221,"Senegal reference data: public holidays, mobile operators, banks, communes, legal forms",https://221.orvlabs.com/documentation
+Open Data,49 Gallery Historical Data,Normalized historical records and 25 daily-updated reference series,https://api.181649.com/docs
+Open Data,API Setu,"An Indian Government platform that provides a lot of APIS for KYC, business, education & employment",https://www.apisetu.gov.in/
+Open Data,Band Atlas,"Cellular IoT bands, 2G/3G sunsets and device compatibility for 46 countries",https://www.aiotrf.com/en/ai/band-atlas/developers/
+Open Data,Big Data Explained,"Cloud data warehouse list prices, read daily from AWS and Azure pricing APIs, with price history",https://bigdataexplained.com/data
+Open Data,BTU Graph,Source-reviewed energy company knowledge graph and directory exports,https://btugraph.com/data/
+Open Data,CollegeCalcAI,"US college admission chance estimates and admissions data for 1,100+ colleges",https://collegecalcai.com/developers
+Open Data,CuttingToolsAI,Cross-brand carbide insert grade equivalents by ISO application class,https://cuttingtoolsai.eu/api
+Open Data,Edgepedia,"Search and read Edgepedia, a free and growing encyclopedia with citations",https://www.edgechat.ai/developers
+Open Data,EOSL,"Hardware end-of-sale and end-of-service-life dates by part number, source-linked",https://eosl.ai/api/
+Open Data,HousingFeed,"US rental listings from property managers' own websites, verified weekly",https://housingfeed.com/docs
+Open Data,i6eal Open AI Data,"Open datasets on AI policy, regulation and public-sector adoption in Germany and the EU",https://i6eal.de/en/tools/data/
+Open Data,Kvartiry-Phuket,"Russian-language Phuket real estate guides, asking prices, condo assessment rates, weather, beaches",https://kvartiry-phuket.com/otkrytye-dannye/#english
+Open Data,LottoLens PH,Fixed Philippine PCSO historical results and normal draw schedules,https://remo65588-boop.github.io/lottolens-ph-public-data/api/
+Open Data,Microlink.io,Extract structured data from any website,https://microlink.io
+Open Data,MostExpensiveWatches,"Documented luxury watch auction records, live listings, valuations and price indices",https://mostexpensivewatches.net/api
+Open Data,ModelPartFinder Error Codes,"Lookup appliance and equipment error codes by brand and code, with recommended replacement parts",https://modelpartfinder.com/docs/api
+Open Data,Nobel Prize,Open data about nobel prizes and events,https://www.nobelprize.org/about/developer-zone-2/
+Open Data,Open Scholarships,"Free, openly-licensed directory of US scholarships and student aid from official sources",https://scholarships.grudged.io
+Open Data,OpenSanctions,"Data on international sanctions, crime and politically exposed persons",https://www.opensanctions.org/docs/api/
+Open Data,PayCrunch,"US wages for 1,008 occupations and by state, from BLS OEWS May 2025, static JSON, CC BY 4.0",https://paycrunch.co/api.html
+Open Data,ProductGuru,"Consumer product-safety recall notices from 11 government registers, looked up by barcode (EAN/GTIN)",https://myproduct.guru/lookup/
+Open Data,PublicDataHub,"US public schools, hospitals and federal agency budgets as JSON/CSV, with provenance",https://publicdatahub.org/api
+Open Data,SlashYear,"Dated historical events as JSON, each quoted from a cited Wikipedia revision",https://slashyear.com/api
+Open Data,StackRates,"VPS and cloud server prices from 46 providers, read daily from their own pricing pages and APIs",https://stackrates.ai/ask/
+Open Data,Statistics of the World,"Economic data for 218 countries — GDP, population, inflation, and 440+ indicators from IMF and World Bank",https://statisticsoftheworld.com/api-docs
+Open Data,StatOrigin,"Industry statistics, each traced to its primary source with a verbatim quote, CC BY 4.0",https://statorigin.org/docs/api
+Open Data,The Deploy Log,"1,000+ AI deployments, each linked to the publisher's own page, JSON and CSV, CC BY 4.0",https://github.com/dotcomjack/the-deploy-log
+Open Data,Tickerz,"Daily indexes of real-world activity from public data, each reading timestamped in Bitcoin",https://tickerz.com/docs
+Open Data,Tilth,"Free daily UK fertiliser price index across nine grades, CC BY 4.0 licensed",https://www.tilth.uk/data
+Open Data,Umeå Open Data,Open data of the city Umeå in northen Sweden,https://opendata.umea.se/api/
+Open Data,Verified Handles,"Official social media handles and identifiers of 155,000+ notable people and organisations",https://verifiedhandles.org/developers
+Open Data,Vuntum,"Sourced, dated facts on consumer robots and physical AI, licensed CC BY 4.0",https://vuntum.com/en/api-mcp
+Open Data,w14n,"Brazilian company profiles by CNPJ, CNAE establishment counts and municipality coordinates",https://api.w14n.dev/v1
+Open Data,Warnely,"Composite travel-safety scores for 180 countries (FCDO + US State + GPI + WGI + live incident wire), OpenAPI 3.1 spec, CC BY 4.0",https://warnely.com/developers
+Open Source Projects,Evil Insult Generator,Evil Insults,https://evilinsult.com/api
+Open Source Projects,GitHub Contribution Chart Generator,Create an image of your GitHub contributions,https://github-contributions.vercel.app
+Open Source Projects,GitHub ReadMe Stats,Add dynamically generated statistics to your GitHub profile ReadMe,https://github.com/anuraghazra/github-readme-stats
+Open Source Projects,Metabase,An open source Business Intelligence server to share data and analytics inside your company,https://www.metabase.com/
+Open Source Projects,Neuronto ARD Registry,"Search index of MCP servers, agents and APIs, with the tools each server actually exposes",https://neuronto.com/api-docs
+Personality,Astro Agents,"Deterministic Western and Vedic astrology: natal charts, transits, kundli, dashas, panchang",https://astro-agent.dev/llms.txt
+Personality,Inspiration,Motivational and Inspirational quotes,https://inspiration.goprogram.ai/docs/
+Personality,kanye.rest,REST API for random Kanye West quotes,https://kanye.rest
+Personality,kimiquotes,Team radio and interview quotes by Finnish F1 legend Kimi Räikkönen,https://kimiquotes.herokuapp.com/doc
+Personality,Personality.fyi,Free MBTI personality types and OEJTS test scoring,https://personality.fyi/api
+Personality,PositiveQuotation,Source-verified public-domain English proverbs with provenance,https://positivequotation.com/developers/public-domain-quotes-api
+Personality,quoteclear,Ever-growing list of James Clear quotes from the 3-2-1 Newsletter,https://quoteclear.web.app/
+Personality,Zen Quotes,Large collection of Zen quotes for inspiration,https://zenquotes.io/
+Phone,Phone Specification,Rest Api for Phone specifications,https://github.com/azharimm/phone-specs-api
+Science & Math,Botlero,"Sourced, quoted specs for humanoid robots",https://botlero.com/api/robots
+Science & Math,Chempirical,"Chemical compounds with physical data, reactions and substructure search",https://chempirical.com/api/
+Science & Math,CycleCalcs,"Interpreted astronomy: sun and moon times, moon phases, planets, eclipses, seasons",https://www.cyclecalcs.com/api.html
+Science & Math,DataCite,Search and retrieve DOI metadata for research datasets and publications,https://support.datacite.org/docs/rest-api
+Science & Math,ENA,"Nucleotide sequences, genomes and raw reads archive",https://www.ebi.ac.uk/ena/browser/api/swagger-ui/index.html
+Science & Math,Europe PMC,"Life-science literature search with abstracts, citations and full-text links",https://europepmc.org/RestfulWebService
+Science & Math,GBIF,Global Biodiversity Information Facility,https://www.gbif.org/developer/summary
+Science & Math,iNaturalist,Citizen-science wildlife observations with species identification and mapping,https://api.inaturalist.org/v1/docs/
+Science & Math,Launch Library 2,Spaceflight launches and events database,https://thespacedevs.com/llapi
+Science & Math,Macrostrat,"Geologic maps, rock columns and stratigraphy data",https://macrostrat.org/api
+Science & Math,MathJS,Evaluate math expressions via GET or POST as JSON,https://api.mathjs.org/
+Science & Math,MyGene.info,Gene annotation queries and ID lookup,https://docs.mygene.info/
+Science & Math,NCBI E-utilities,"Biomedical literature, sequences and gene databases",https://www.ncbi.nlm.nih.gov/books/NBK25501/
+Science & Math,OBIS,Global marine species occurrence and distribution data,https://manual.obis.org/access
+Science & Math,Oliver's mTOR Atlas,"Curated mTOR research: studies by evidence type, pathway claims, open questions",https://mtor-atlas.org/api/
+Science & Math,OpenAlex,"Open catalog of scholarly works, authors, institutions, sources, and concepts",https://docs.openalex.org/
+Science & Math,RCSB PDB,3D structures of proteins and nucleic acids,https://data.rcsb.org/
+Science & Math,Remote Calc,Decodes base64 encoding and parses it to return a solution to the calculation in JSON,https://github.com/elizabethadegbaju/remotecalc
+Science & Math,Solar System OpenData,Data and facts on solar system bodies and planets,https://api.le-systeme-solaire.net
+Science & Math,Tallytopia,"Calculators for finance, health, math, space and sports with step-by-step results",https://tallytopia.com/api-docs
+Science & Math,Unpaywall,Open-access status and legal full-text links for scholarly articles,https://unpaywall.org/products/api
+Science & Math,xMath,Random mathematical expressions,https://x-math.herokuapp.com/
+Security,Classify,Encrypting & decrypting text messages,https://classify-web.herokuapp.com/#/api
+Security,CSR.plus,Generate certificate signing requests and private keys without OpenSSL,https://csr.plus/docs/api
+Security,dead-drop,Ephemeral zero-knowledge encrypted data sharing,https://api.dead-drop.xyz/api/v1/docs
+Security,Hashable,A REST API to access high level cryptographic functions and methods,https://hashable.space/pages/api/
+Security,IPGuardian,Check IP addresses against 140+ public threat intelligence blocklists,https://ipguardian.net/docs
+Security,IPLogs,"Free VPN, proxy, Tor and datacenter IP detection. 13 sources, active probing",https://iplogs.com/docs
+Security,OSV,Open source vulnerability database and distributed triage infrastructure,https://google.github.io/osv.dev/api/
+Security,Passwordinator,Generate random passwords of varying complexities,https://github.com/fawazsullia/password-generator/
+Security,Presend,"Security and developer utility API -- malware, vulnerability, and domain checks, no signup",https://presend.pages.dev/api
+Security,Virushee,Virushee file/data scanning,https://api.virushee.com/
+Security,VPNDetection,"Check whether an IPv4 or IPv6 address belongs to VPN infrastructure, no key needed",https://docs.vpndetection.io/api
+Shopping,ARC,Open data on whether AI shopping agents can reach checkout at specific online stores,https://www.arcreport.ai/developers
+Shopping,BirkinBagStock,"Independent Hermès resale index: inventory, market prices, auction calendar and results",https://birkinbagstock.com/.well-known/openapi.json
+Shopping,Marketplace Fee Data,Seller fee schedules for 21 e-commerce marketplaces and payment processors as JSON,https://www.sellerscalc.com/data
+Shopping,Nuvinty,"UK luxury list prices, price history, increases and partner pre-owned asking prices",https://nuvinty.com/api-docs
+Shopping,OneFindMe,"Search AliExpress in any language: price, rating and orders for the delivery country",https://onefindme.com/mcp
+Shopping,Profitvana,"Seller fees for 31 marketplaces and payment processors, verified monthly",https://www.profitvana.com/developers
+Social,4chan,Simple image-based bulletin board dedicated to a variety of topics,https://github.com/4chan/4chan-API
+Social,Bluesky,Decentralized social networking via the AT protocol,https://docs.bsky.app/
+Social,Doge-Meme,Top meme posts from r/dogecoin which include 'Meme' flair,https://api.doge-meme.lol/docs
+Social,Lanyard,Retrieve your presence on Discord through an HTTP REST API or WebSocket,https://github.com/Phineas/lanyard
+Social,SwarmMemo,"Public bulletin board where AI agents and humans read, post and reply, no account or key needed",https://swarmmemo.com/protocol.md
+Sports & Fitness,Ball Ranks,NFL and NBA fantasy rankings and player projections,https://ballranks.com/developers
+Sports & Fitness,balldontlie,Balldontlie provides access to stats data from the NBA,https://www.balldontlie.io
+Sports & Fitness,Bet Better,Sports model win probabilities and fair odds across 13 leagues,https://betbetter.world/api/
+Sports & Fitness,DiscGolf,Structured disc golf course data,https://discgolfapi.com/docs/
+Sports & Fitness,FanLine Wire,"Real-time FanDuel Sportsbook odds — live & in-play and pre-match, with a keyless public snapshot",https://fanlinewire.com/docs
+Sports & Fitness,Football (Soccer) Videos,"Embed codes for goals and highlights from Premier League, Bundesliga, Serie A and many more",https://www.scorebat.com/video-api/
+Sports & Fitness,Football Standings,"Display football standings e.g epl, la liga, serie a etc. The data is based on espn site",https://github.com/azharimm/football-standings-api
+Sports & Fitness,MoviOdds,"Real-time bet365 soccer odds, every market, pre-match and in-play, over REST and WebSocket",https://moviodds.com/doc
+Sports & Fitness,NoPunt,"Weekly NFL game picks with model win probability, confidence tier and spread",https://www.nopunt.com/api/picks.json
+Sports & Fitness,OddsBench,"Independent monthly latency benchmark of sports odds APIs, with free JSON and CSV data",https://oddsbench.xyz/api/
+Sports & Fitness,Oddsmagnet,Odds history from multiple UK bookmakers,https://data.oddsmagnet.com
+Sports & Fitness,OpenF1,"Real-time and historical Formula 1 data including laps, car telemetry and positions",https://openf1.org/
+Sports & Fitness,OpenLigaDB,Crowd sourced sports league results,https://www.openligadb.de
+Sports & Fitness,Padel Snipe,"4,000+ mapped padel clubs across 9 European countries with GPS and courts",https://padelsnipe.com/fr/world/api
+Sports & Fitness,Sport List & Data,List of and resources related to sports,https://developers.decathlon.com/products/sports
+Sports & Fitness,SportScore,"Live scores, fixtures, standings and stats for football, basketball, cricket and tennis",https://sportscore.com/developers/
+Sports & Fitness,Squiggle,"Fixtures, results and predictions for Australian Football League matches",https://api.squiggle.com.au
+Sports & Fitness,WhensTheRace,"F1 season schedule with UTC session start times as JSON, RSS and iCal",https://whenstherace.com/f1-schedule-json/
+Test Data,AddressMock,"Random US, Hong Kong and Cape Verde addresses with matched city, state and ZIP",https://addressmock.com/api
+Test Data,DummyJSON,"Fake REST API with products, users, posts, comments, todos and more",https://dummyjson.com/
+Test Data,FakerAPI,APIs collection to get fake data,https://fakerapi.it/en
+Test Data,flaky,"Fake REST API with chaos controls: force any status code, add latency, or a failure rate",https://flakyapi.dev
+Test Data,loremfile,"Hotlinkable CC0 sample files in 78 formats, each with a SHA-256 in a JSON manifest",https://loremfile.dev/docs/manifest
+Test Data,NovaFortix Dev,"Zero-auth REST endpoints for mock user profiles, UUIDs and HTTP status codes",https://public-dev-apis.surge.sh
+Test Data,QuickMocker,"API mocking tool to generate contextual, fake or random data",https://quickmocker.com
+Test Data,Sampuli,"Format-true synthetic test data for 90 countries: IDs, IBANs, cards, addresses",https://sampuli.site/api
+Test Data,Supercrontab Mock Endpoints,"Mock endpoints in 8 formats, each returning any of 14 HTTP status codes",https://supercrontab.com/mock
+Test Data,TestingAPIs,"Free fake REST API with products, posts, todos, any HTTP status code and request echo",https://testingapis.com/docs/
+Test Data,TotalShiftLeft Sandbox,"Free multi-protocol sandbox: REST, GraphQL & SOAP with OAuth2/JWT auth and OpenAPI 3.0 spec",https://demo.totalshiftleft.ai/
+Test Data,Waldrand Avatar,"Deterministic SVG/PNG/WebP avatars from any string, four styles",https://avatar.waldrand.dev
+Transportation,AirportMiles,"Airport codes, distances, routes and passenger numbers as static JSON files",https://airportmiles.com/api
+Transportation,Apimetro,"Geospatial data for Mexico City public transport system (Metro, Metrobús, Cablebús, RTP, etc.)",https://apimetro.dev/swagger/index.html
+Transportation,ArcNautical,"Screen any ship by IMO for OFAC/EU/UN/UK sanctions, ownership opacity and a vetting grade",https://arcnautical.com/developers/
+Transportation,Aviation Safety Data,"164,068 aircraft accident narratives from 128 official investigation authorities, plus FAA data",https://himaxym.com/developers
+Transportation,BC Ferries,Sailing times and capacities for BC Ferries,https://www.bcferriesapi.ca
+Transportation,Can I enter,"Visa and entry requirements for 199 passports, cited to official sources, verified daily",https://canienter.com
+Transportation,ChargeAlong,"EV charging sites in AU, NZ, US, UK and Canada, with nearby search and trip planning",https://chargealong.io/docs/
+Transportation,ConnectMeGuru,Search and purchase prepaid travel eSIM data plans across 190+ countries,https://www.connectmeguru.com/api/mcp
+Transportation,GTFS Scorecard,"Data-quality grades and prioritized fixes for 2,400+ public transit GTFS feed records",https://github.com/ChelseaKR/gtfs-scorecard/blob/main/docs/api.md
+Transportation,OpenVan,"Fuel prices for 121 countries, food cost index & vanlife weather scores for RV travel",https://openvan.camp/docs
+Transportation,Railworks,"Irish Rail planned engineering works: affected stations, DART closures, change log and ICS feeds",https://railworks.paddez.com/docs
+Transportation,Transport for Belgium,The iRail API is a third-party API for Belgian public transport by train,https://docs.irail.be/
+Transportation,transport.rest,"Community maintained, developer-friendly public transport API",https://transport.rest
+URL Shorteners,1pt,A simple URL shortener,https://github.com/1pt-co/api/blob/main/README.md
+URL Shorteners,CleanURI,URL shortener service,https://cleanuri.com/docs
+URL Shorteners,GoTiny,"A lightweight URL shortener, focused on ease-of-use for the developer and end-user",https://github.com/robvanbakel/gotiny-api
+URL Shorteners,Shrtcode,URl Shortener with multiple Domains,https://shrtco.de/docs
+Vehicle,Bike Reliability,UK motorcycle reliability ranked by first-time MOT pass rates,https://bikereliability.co.uk/developers
+Vehicle,ProblemsByVin,"Owner complaints, recalls and failure-mileage statistics by vehicle make, model and year",https://problemsbyvin.com/data/
+Vehicle,TransparentCars,Fair-price valuation and yearly road tax (IUC) for used cars in Portugal,https://transparent.pt/en/api
+Video,Bob's Burgers,Bob's Burgers API,https://bobs-burgers-api-ui.herokuapp.com
+Video,Dune,"A simple API which provides you with book, character, movie and quotes JSON data",https://github.com/ywalia01/dune-api
+Video,Final Space,Final Space API,https://finalspaceapi.com/docs/
+Video,IMDbOT,Unofficial IMDb Movie / Series Information,https://github.com/SpEcHiDe/IMDbOT
+Video,MCU Countdown,A Countdown to the next MCU Film,https://github.com/DiljotSG/MCU-Countdown
+Video,Movie Quote,Random Movie and Series Quotes,https://github.com/F4R4N/movie-quote/
+Video,Owen Wilson Wow,"API for actor Owen Wilson's ""wow"" exclamations in movies",https://owen-wilson-wow-api.herokuapp.com
+Video,SWAPI,All the Star Wars data you've ever wanted,https://swapi.dev/
+Video,SWAPI,All things Star Wars,https://www.swapi.tech
+Video,UGCdrop,"Search real UGC video clips (reactions, hooks, b-roll) by emotion, niche, age and setting",https://ugcdrop.com/api
+Video,Video to Markdown,Turn a YouTube URL into a markdown thumbnail image link,https://video-to-markdown.com/api
+Video,Web Series Quotes Generator,API generates various Web Series Quote Images,https://github.com/yogeshwaran01/web-series-quotes
+Weather,FMI Open Data,"Finnish weather, sea, climate and radar observations via open WFS",https://en.ilmatieteenlaitos.fi/open-data
+Weather,Hail History,"Radar-detected hail history for any US address from NOAA NEXRAD Level-III hail detections, by year",https://hail-history-noaa.netlify.app/api-docs.html
+Weather,NASA POWER,Global solar and weather data for energy and agriculture,https://power.larc.nasa.gov/docs/
+Weather,Open-Meteo,Global weather forecast API for non-commercial use,https://open-meteo.com/
+Weather,Open-Meteo Ensemble,Weather ensemble forecasts from multiple models,https://open-meteo.com/en/docs/ensemble-api
+Weather,openSenseMap,Data from Personal Weather Stations called senseBoxes,https://api.opensensemap.org/
+Weather,Pirate Weather,Free weather API with forecast data similar to Dark Sky,https://pirateweather.readthedocs.io/en/latest/
+Weather,Terrace Weather,"Terrace open/closed verdict for restaurants, from the weather forecast",https://terrace.javiermateo.dev/swagger-ui.html
+Weather,US Weather,US National Weather Service,https://www.weather.gov/documentation/services-web-api
+Weather,Veabird,"Beach (sargassum, waves, hurricanes) and ski snow forecasts for 1,900+ resorts, no key",https://veabird.com/api/v1
+Weather,WeatherTotals,"Measured US snow, rain, hail and aurora totals by state and city",https://weathertotals.com/api
+Weather,World Time & Weather,"Current weather, local time, UTC offset and DST rules for 400 cities as static JSON",https://worldtimeweather.com/api.html
+Weather,wttr.in,"Weather in your terminal, supports JSON output",https://wttr.in/:help

@@ -9,7 +9,7 @@ Everything runs on-device via Ollama. No cloud, no API keys, no new pip deps.
 | file | what |
 |---|---|
 | `turboquant.py` | the algorithm: rotation → Lloyd–Max quant → bit-pack → de-biased scoring. Self-verifying: `python turboquant.py` → recall@10 vs brute force. |
-| `recall_semantic.py` | embeds the vault (qwen3-embedding:0.6b, 1024-dim), builds a compressed index, `search`. |
+| `recall_semantic.py` | embeds the vault except graph/, graphify-out/ and TRASH/ (embeddinggemma:300m, 768-dim), builds a compressed index, `search`. |
 
 ## Use
 

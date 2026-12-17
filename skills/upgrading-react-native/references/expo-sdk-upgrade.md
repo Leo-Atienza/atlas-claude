@@ -62,4 +62,4 @@ cd "$APP_DIR" && npx expo-doctor
 - [upgrade-verification.md](upgrade-verification.md) - Post-upgrade validation, including agent-device-assisted checks
 - [monorepo-singlerepo-targeting.md](monorepo-singlerepo-targeting.md) - Repo/app selection and command scoping
 
-[expo-upgrading-expo-skill]: https://github.com/expo/skills/blob/main/plugins/upgrading-expo/skills/upgrading-expo/SKILL.md
+[expo-upgrading-expo-skill]: https://github.com/expo/skills/blob/main/plugins/expo/skills/expo-upgrade/SKILL.md

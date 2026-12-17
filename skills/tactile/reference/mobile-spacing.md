@@ -46,7 +46,7 @@ These four are the load-bearing spacing values on almost every mobile screen:
 - **The 24pt gutter is what makes content feel *placed* rather than *crammed against the bezel*.** At 16 the screen feels like a budget app; at 24 it feels considered. The difference is felt before it's noticed.
 - **Below the 12pt card floor, text touches the card edge** and every card reads as a rendering bug.
 
-Mobile screens are small, but the fix for "not enough room" is *fewer things on the screen*, never *less space between them*. Compressing the breath to cram in more content trades the one thing that signals quality for the one thing that signals slop. CHECKLIST.md items 11–13 are the review-time version of this table.
+Mobile screens are small, but the fix for "not enough room" is *fewer things on the screen*, never *less space between them*. Compressing the breath to cram in more content trades the one thing that signals quality for the one thing that signals slop. review-checklist.md items 11–13 are the review-time version of this table.
 
 ## `gap` over margins
 
@@ -108,7 +108,7 @@ For an asymmetric tile grid that wraps, don't fight it with fixed widths — use
 - `minWidth: 150` is the floor below which a tile would be unusably narrow; on a very small phone it forces a single column instead of squeezing two.
 - `flexGrow: 1` lets a lone trailing tile expand to fill its row rather than sitting half-width.
 
-This is the gap-aware analogue of a CSS grid; it's what a Fasting-Tracker-style `bentoGrid` uses.
+This is the gap-aware analogue of a CSS grid; it is what a two-column bento grid uses.
 
 ## Visual rhythm via varied spacing
 
@@ -133,7 +133,7 @@ The same idea drives radii: a consistent corner system is spatial rhythm at the 
 
 ## One hero per screen
 
-Spacing serves focus. Give the screen **one** clear hero — the element the eye lands on first without thinking — and let space frame it (CHECKLIST.md item 1, SKILL.md `<spatial_rules>`). Two elements competing for "biggest + most space" means *no* hero and a screen with no center of gravity. The most saturated, most-spaced, largest element should be the one thing the screen is *for* (and, per [mobile-color.md](mobile-color.md), the primary action is the most saturated). Surround the hero with more breath than anything else on the screen; that breath is what makes it read as primary.
+Spacing serves focus. Give the screen **one** clear hero — the element the eye lands on first without thinking — and let space frame it (review-checklist.md item 1, SKILL.md `<spatial_rules>`). Two elements competing for "biggest + most space" means *no* hero and a screen with no center of gravity. The most saturated, most-spaced, largest element should be the one thing the screen is *for* (and, per [mobile-color.md](mobile-color.md), the primary action is the most saturated). Surround the hero with more breath than anything else on the screen; that breath is what makes it read as primary.
 
 Related: don't wrap everything in cards or nest cards in cards. Flatten with spacing, type, and dividers instead — a section separated by `s.stackLg` doesn't *need* a card border to read as distinct.
 
@@ -163,4 +163,4 @@ Two things that bite:
 
 - [mobile-typography.md](mobile-typography.md) — type tiers and the weight/color hierarchy that spacing reinforces (`AR-T14`–`AR-T19`).
 - [mobile-color.md](mobile-color.md) — tokens for color mirror tokens for space (`AR-T05`–`AR-T09`).
-- **mobile-app-design (SK-126)** `CHECKLIST.md` items 11–13 (spacing) and `RN_PITFALLS.md` #12 (row layout) — the review-time and translation-trap versions.
+- [review-checklist.md](review-checklist.md) items 11–13 (spacing) and [rn-translation-traps.md](rn-translation-traps.md) #12 (row layout) — the review-time and translation-trap versions.

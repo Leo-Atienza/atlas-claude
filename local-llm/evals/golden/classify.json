@@ -1,11 +1,126 @@
 {
   "task": "classify",
+  "_note": "Small sample set. `examples` are canned replies that prove each check can pass and fail (run-evals.mjs --self-test, no model needed). Add cases from your own work.",
   "cases": [
-    { "prompt": "Categories: [bug, feature, question]. Text: 'The app crashes every time I click login.'", "expect": { "category": "bug" } },
-    { "prompt": "Categories: [bug, feature, question]. Text: 'Could we add a dark mode toggle in settings?'", "expect": { "category": "feature" } },
-    { "prompt": "Categories: [bug, feature, question]. Text: 'How do I reset my password?'", "expect": { "category": "question" } },
-    { "prompt": "Categories: [semantic, procedural, reference]. Text: 'Step 1: run npm install. Step 2: run npm run build.'", "expect": { "category": "procedural" } },
-    { "prompt": "Categories: [positive, negative, neutral]. Text: 'This is the worst purchase I have ever made.'", "expect": { "category": "negative" } },
-    { "prompt": "Categories: [positive, negative, neutral]. Text: 'The package arrived on Tuesday.'", "expect": { "category": "neutral" } }
+    {
+      "prompt": "Categories: [bug, feature, question]. Text: 'The export button does nothing when the list is empty.'",
+      "expect": {
+        "category": "bug"
+      },
+      "examples": {
+        "pass": [
+          {
+            "category": "bug",
+            "confidence": 0.9
+          }
+        ],
+        "fail": [
+          {
+            "category": "feature",
+            "confidence": 0.9
+          }
+        ]
+      }
+    },
+    {
+      "prompt": "Categories: [bug, feature, question]. Text: 'Please add a way to sort the table by date.'",
+      "expect": {
+        "category": "feature"
+      },
+      "examples": {
+        "pass": [
+          {
+            "category": "feature",
+            "confidence": 0.9
+          }
+        ],
+        "fail": [
+          {
+            "category": "bug",
+            "confidence": 0.9
+          }
+        ]
+      }
+    },
+    {
+      "prompt": "Categories: [bug, feature, question]. Text: 'Where do I change the time zone?'",
+      "expect": {
+        "category": "question"
+      },
+      "examples": {
+        "pass": [
+          {
+            "category": "question",
+            "confidence": 0.9
+          }
+        ],
+        "fail": [
+          {
+            "category": "bug",
+            "confidence": 0.9
+          }
+        ]
+      }
+    },
+    {
+      "prompt": "Categories: [network, auth, syntax]. Text: 'connect ETIMEDOUT 10.0.0.5:5432'",
+      "expect": {
+        "category": "network"
+      },
+      "examples": {
+        "pass": [
+          {
+            "category": "network",
+            "confidence": 0.9
+          }
+        ],
+        "fail": [
+          {
+            "category": "auth",
+            "confidence": 0.9
+          }
+        ]
+      }
+    },
+    {
+      "prompt": "Categories: [network, auth, syntax]. Text: '401 Unauthorized: token expired'",
+      "expect": {
+        "category": "auth"
+      },
+      "examples": {
+        "pass": [
+          {
+            "category": "auth",
+            "confidence": 0.9
+          }
+        ],
+        "fail": [
+          {
+            "category": "network",
+            "confidence": 0.9
+          }
+        ]
+      }
+    },
+    {
+      "prompt": "Categories: [network, auth, syntax]. Text: 'Unexpected token '}' at line 14'",
+      "expect": {
+        "category": "syntax"
+      },
+      "examples": {
+        "pass": [
+          {
+            "category": "syntax",
+            "confidence": 0.9
+          }
+        ],
+        "fail": [
+          {
+            "category": "auth",
+            "confidence": 0.9
+          }
+        ]
+      }
+    }
   ]
 }

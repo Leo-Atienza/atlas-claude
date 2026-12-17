@@ -2,15 +2,21 @@
 /**
  * validate-archive-manifest.js
  *
- * For each detection pattern in skills/archived-skills-manifest.json,
- * verify the corresponding `_archived/<slug>/` dir actually exists.
- * Catches drift when the manifest references a skill that has been
- * fully removed (not just archived) or renamed.
+ * For each entry in skills/archived-skills-manifest.json, verify the skill the
+ * offer points at actually exists: `location` (a bundled read-target, e.g.
+ * skills/fullstack-dev/<name>) or, by default, skills/_archived/<name>; plus any
+ * `Read skills/…/SKILL.md` target named in its `restore_hint`. Catches drift
+ * when the manifest references a skill that has been fully removed (not just
+ * archived) or renamed — archived-skill-offer.js would otherwise offer a
+ * restore that cannot happen.
  *
- * Manifest schema (current):
- *   { "skills": [{ "slug": "<name>", "patterns": [...], ...}, ...] }
+ * Manifest schema (current): { "skills": { "<ID>": { "name", "location"?,
+ *   "restore_hint"?, "detect_files", ... }, ... } } — an object keyed by ID.
+ * A legacy array of entries is still read. Any other shape is a config error
+ * (exit 2): until 2026-11-06 this script read only an array, so it checked 0 of
+ * 79 entries and reported green (audit F3).
  *
- * Exit 0 = clean. Exit 1 = manifest references missing dirs.
+ * Exit 0 = clean. Exit 1 = manifest references missing paths. Exit 2 = unreadable.
  */
 
 'use strict';
@@ -19,9 +25,9 @@ const fs = require('fs');
 const path = require('path');
 
 const HOME = require('os').homedir();
-const SKILLS_DIR = path.join(HOME, '.claude', 'skills');
+const ROOT = path.join(HOME, '.claude');
+const SKILLS_DIR = path.join(ROOT, 'skills');
 const MANIFEST = path.join(SKILLS_DIR, 'archived-skills-manifest.json');
-const ARCHIVED_DIR = path.join(SKILLS_DIR, '_archived');
 
 function main() {
   if (!fs.existsSync(MANIFEST)) {
@@ -33,22 +39,34 @@ function main() {
     process.stderr.write(`manifest parse failed: ${e.message}\n`);
     process.exit(2);
   }
-  const skills = Array.isArray(raw.skills) ? raw.skills :
-                 Array.isArray(raw)        ? raw         : [];
+  const list = raw && raw.skills !== undefined ? raw.skills : raw;
+  let entries;
+  if (Array.isArray(list)) entries = list.map((s, i) => [s.id || String(i), s]);
+  else if (list && typeof list === 'object') entries = Object.entries(list);
+  else {
+    process.stderr.write('manifest has no recognisable `skills` object or array\n');
+    process.exit(2);
+  }
+  if (!entries.length) {
+    process.stdout.write(JSON.stringify({ ok: true, skipped: true, reason: 'empty manifest', source: MANIFEST }, null, 2) + '\n');
+    process.exit(0);
+  }
+
   const missing = [];
-  const checked = [];
-  for (const s of skills) {
-    const slug = s.slug || s.name || s.id;
-    if (!slug) continue;
-    const dir = path.join(ARCHIVED_DIR, slug);
-    const exists = fs.existsSync(dir);
-    checked.push({ slug, exists });
-    if (!exists) missing.push(slug);
+  for (const [id, s] of entries) {
+    const name = s && (s.slug || s.name);
+    if (!name) { missing.push({ id, reason: 'entry has no name' }); continue; }
+    const where = s.location || `skills/_archived/${name}`;
+    if (!fs.existsSync(path.join(ROOT, where))) { missing.push({ id, name, path: where }); continue; }
+    // A hint that tells Claude to Read a SKILL.md must name one that exists.
+    for (const m of String(s.restore_hint || '').matchAll(/\b(skills\/[^\s()]+\/SKILL\.md)/g)) {
+      if (!fs.existsSync(path.join(ROOT, m[1]))) missing.push({ id, name, path: m[1], reason: 'restore_hint target' });
+    }
   }
 
   const result = {
     ok: missing.length === 0,
-    counts: { manifest: skills.length, missing: missing.length },
+    counts: { manifest: entries.length, missing: missing.length },
     missing,
     source: MANIFEST,
   };

@@ -21,7 +21,7 @@
 
 const fs = require('fs');
 const path = require('path');
-const { readStdin, injectContext, appendLine, paths, isHookEnabled } = require('./lib');
+const { readStdin, injectContext, appendLine, paths, isHookEnabled, firstTimeThisSession } = require('./lib');
 
 const HOOK_ID = 'preview-health-gate';
 const WINDOW_MS = 7 * 24 * 3600 * 1000;   // count failures in the last 7 days
@@ -30,6 +30,7 @@ const FAIL_THRESHOLD = 3;                  // ≥3 recent fails → advise fallb
 // Current Claude_Browser API first, then the legacy Claude_Preview names so the
 // gate keeps working across the 2026-07 harness rename either way.
 const WATCH = [
+  'mcp__Claude_Browser__browser_batch', // most browser work arrives batched; it failed most and was not watched
   'mcp__Claude_Browser__computer',      // screenshots + clicks (was preview_screenshot)
   'mcp__Claude_Browser__navigate',      // page load / hang
   'mcp__Claude_Browser__read_page',     // a11y snapshot (was preview_snapshot)
@@ -61,6 +62,9 @@ readStdin((data) => {
   const now = Date.now();
   const worst = Math.max(0, ...WATCH.map(t => recentFailures(health, t, now)));
   if (worst < FAIL_THRESHOLD) process.exit(0);   // preview healthy — silent
+  // Once per session: the diagnosis does not change between calls, and it was injected on 74 % of
+  // browser calls (137 of 184 runs, 2026-11-06 to 11-12).
+  if (!firstTimeThisSession(data.session_id, HOOK_ID)) process.exit(0);
 
   // v10.2 audit 2026-07-24: this advisory now carries the full 2026-07-23 pane
   // diagnosis (previously only in CLAUDE.md § Deliver), so the guidance arrives

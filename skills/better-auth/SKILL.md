@@ -1,28 +1,31 @@
 ---
 name: better-auth
-description: "Better Auth 1.6 for Next.js 16 (Lucia's 2026 successor): email/password, OAuth, magic links, passkeys, 2FA, organizations. Edge-native; pairs with Drizzle + Neon."
-version: 1.0.0
+description: "Better Auth 1.7 for Next.js 16: email/password, OAuth, magic links, passkeys, 2FA, organizations, SSO. proxy.ts route protection, the `auth` CLI, Drizzle + Neon adapter."
+version: 2.0.0
 license: MIT
 ---
 
 # Better Auth for Next.js 16
 
-The recommended auth library for new TypeScript projects in 2026 — replaces both Lucia (officially sunset by its maintainer, who redirected users to better-auth) and NextAuth/Auth.js for greenfield apps. Plugin-based, ships only what you import, designed from day one for edge runtimes (Vercel Edge, Cloudflare Workers, Bun).
+The recommended auth library for new TypeScript projects: Lucia is deprecated (March 2025, per lucia-auth.com) and the Auth.js project is now part of Better Auth (per authjs.dev). Plugin-based, ships only what you import.
 
-## Version pairing (verified 2026-07-04 via `npm view`)
+Before coding in a project, read its installed version (`npm ls better-auth`) and use the docs for that line: <https://www.better-auth.com/llms.txt> is versioned (1.7 latest, 1.6 maintenance, 1.8 beta).
+
+## Version pairing (verified 2026-11-14 via `npm view`)
 
 | Package | Version | Notes |
 |---|---|---|
-| `better-auth` | `^1.6` | Core + email/password + sessions. Stable line (1.6.23 as of 2026-07-04). |
-| `drizzle-orm` | `^0.45` | DB adapter (Drizzle is recommended). Alternatives: `@better-auth/prisma`, `@better-auth/mongoose` |
-| `@better-auth/cli` (optional) | latest | Schema generator: writes Drizzle schema from your auth config |
+| `better-auth` | `^1.7` | Core + email/password + sessions. 1.7.0 GA 2026-08-18; `latest` 1.7.23. 1.6 is a maintenance line (`release-1.6` tag); 1.8 is in beta. |
+| `@better-auth/drizzle-adapter` | same line | The Drizzle adapter the docs install now. The old subpath `better-auth/adapters/drizzle` still exports it. Drizzle v1 relations: `@better-auth/drizzle-adapter/relations-v2`. |
+| `drizzle-orm` | `^0.45` | Peer range `^0.45.2 \|\| >=1.0.0-rc.1 <2.0.0`. Other adapters: `@better-auth/prisma-adapter`, `@better-auth/mongo-adapter`. |
+| `auth` (CLI) | same line | `npx auth@latest <generate\|migrate\|check\|upgrade\|init\|info>`. **`@better-auth/cli` is deprecated** on npm and frozen at 1.4. Needs Node 22.12+. |
 
-> **1.7 is in RC** (announced 2026-06-26; npm stable is still 1.6.x) and is **breaking**: MCP support moves to `@better-auth/mcp`, `validAudiences` → protected resources, the deprecated `oidcProvider` plugin is removed, stricter PKCE, proxy-header trust off by default. New in 1.7: DPoP-bound tokens, OIDC back-channel logout, built-in i18n, a Drizzle-v1-relations adapter. Stay on 1.6 until 1.7 GA, then follow the [1.7 upgrade guide](https://better-auth.com/docs/guides/1-7-upgrade-guide).
+Upgrade `better-auth` and every `@better-auth/*` package together. Coming from 1.6: run `npx auth@latest upgrade` and read the [1.7 upgrade guide](https://better-auth.com/docs/guides/1-7-upgrade-guide) (MCP moved to `@better-auth/mcp`, `oidcProvider` removed, proxy-header trust off by default, cookie cache bound to the session token; databases that ran 1.7.0-1.7.2 have an `account.issuer` column to relax).
 
 ## Install
 
 ```bash
-npm install better-auth
+npm install better-auth @better-auth/drizzle-adapter
 # DB driver: pick one (matches your existing setup)
 npm install drizzle-orm @neondatabase/serverless
 ```
@@ -44,7 +47,7 @@ GITHUB_CLIENT_SECRET=...
 
 ```ts
 import { betterAuth } from 'better-auth';
-import { drizzleAdapter } from 'better-auth/adapters/drizzle';
+import { drizzleAdapter } from '@better-auth/drizzle-adapter';
 import { db } from '@/db';
 import * as schema from '@/db/auth-schema';
 
@@ -68,7 +71,7 @@ export const auth = betterAuth({
 
   session: {
     expiresIn: 60 * 60 * 24 * 7,        // 7 days
-    cookieCache: { enabled: true, maxAge: 60 * 5 },   // 5min in-memory cache, big perf win
+    cookieCache: { enabled: true, maxAge: 60 * 5 },   // 5 min signed session_data cookie: skips the DB read, but a revoked session stays valid elsewhere until it expires
   },
 });
 
@@ -78,10 +81,10 @@ export type Session = typeof auth.$Infer.Session;
 ## DB schema (auto-generated)
 
 ```bash
-npx @better-auth/cli generate
+npx auth@latest generate --output ./db/auth-schema.ts
 ```
 
-This writes `db/auth-schema.ts` with `user`, `session`, `account`, `verification` tables typed for Drizzle. Commit it.
+This writes `user`, `session`, `account`, `verification` tables typed for Drizzle. Without `--output` the Drizzle schema goes to `schema.ts` in the project root and the `@/db/auth-schema` import above does not resolve. Commit the file.
 
 Then push to your DB:
 
@@ -217,18 +220,21 @@ export async function POST(req: Request) {
 }
 ```
 
-## Middleware — protecting routes
+## Proxy — protecting routes (Next.js 16)
 
-**`middleware.ts`** (Next.js root)
+Next.js 16 renamed `middleware` to `proxy`: the file is `proxy.ts` and the exported function is `proxy`. It runs on the Node.js runtime, so it can validate the session against the database.
+
+**`proxy.ts`** (project root, or `src/`)
 
 ```ts
 import { NextResponse, type NextRequest } from 'next/server';
-import { getSessionCookie } from 'better-auth/cookies';
+import { headers } from 'next/headers';
+import { auth } from '@/lib/auth';
 
-export async function middleware(req: NextRequest) {
-  const sessionCookie = getSessionCookie(req);
-  if (!sessionCookie && req.nextUrl.pathname.startsWith('/dashboard')) {
-    return NextResponse.redirect(new URL('/sign-in', req.url));
+export async function proxy(request: NextRequest) {
+  const session = await auth.api.getSession({ headers: await headers() });
+  if (!session) {
+    return NextResponse.redirect(new URL('/sign-in', request.url));
   }
   return NextResponse.next();
 }
@@ -238,14 +244,19 @@ export const config = {
 };
 ```
 
-Middleware only checks for cookie presence (fast — no DB hit). The actual session validation happens inside the route via `auth.api.getSession()`.
+Cheaper variant: `getSessionCookie(request)` from `better-auth/cookies` only checks that a cookie exists. It does **not** validate it, so it is good for an optimistic redirect and never the only check: every protected page, route handler and Server Action still calls `auth.api.getSession()`.
 
-> Note: in Next.js 16, the root middleware file moved from `middleware.ts` → `proxy.ts` (with the same API). Use whichever your project is on; the `next-upgrade` codemod handles the rename.
+On Next.js 15 or older the file is `middleware.ts` with `export async function middleware`; the codemod `npx @next/codemod@latest middleware-to-proxy .` does the rename.
 
 ## Plugins (opt-in features)
 
+```bash
+npm install @better-auth/passkey   # passkey is its own package
+```
+
 ```ts
-import { twoFactor, organization, magicLink, passkey } from 'better-auth/plugins';
+import { twoFactor, organization, magicLink } from 'better-auth/plugins';
+import { passkey } from '@better-auth/passkey';
 
 export const auth = betterAuth({
   // ... base config
@@ -258,7 +269,7 @@ export const auth = betterAuth({
 });
 ```
 
-Each plugin auto-extends the schema (re-run `npx @better-auth/cli generate` after adding) and exposes its own endpoints.
+The passkey client plugin is `passkeyClient` from `@better-auth/passkey/client`. Each plugin extends the schema (re-run `npx auth@latest generate --output ./db/auth-schema.ts` after adding one) and exposes its own endpoints. Enterprise SSO (OIDC + SAML) and SCIM are `@better-auth/sso` and `@better-auth/scim`.
 
 ## Common bugs
 
@@ -267,26 +278,28 @@ Each plugin auto-extends the schema (re-run `npx @better-auth/cli generate` afte
 | `BETTER_AUTH_SECRET is required` at runtime | Env not set in Vercel | Add `BETTER_AUTH_SECRET` to project env on Vercel dashboard |
 | OAuth callback URL mismatch | Forgot to register `https://yourapp.vercel.app/api/auth/callback/github` in the OAuth app | Add the exact callback URL in GitHub/Google OAuth settings |
 | `Cookie not set` after sign-in in prod | Cookie domain mismatch | Set `BETTER_AUTH_URL` to your actual production URL (no trailing slash) |
-| `Cannot find module 'better-auth/next-js'` | Old version | `npm install better-auth@latest` (^1.6) |
+| `Cannot find module 'better-auth/next-js'` | Old version | `npm install better-auth@latest` (^1.7) |
+| `passkey` is not exported from `better-auth/plugins` | It moved to its own package | `npm install @better-auth/passkey`, import from there |
+| `npx @better-auth/cli` warns "no longer supported" | Deprecated CLI | `npx auth@latest generate` |
 | Session always `null` in Server Component | Forgot `await headers()` | Next 16 requires async — `headers: await headers()` |
-| Drizzle adapter complains about missing tables | Didn't push schema | Run `npx drizzle-kit push` after `cli generate` |
+| Drizzle adapter complains about missing tables | Didn't push schema | Run `npx drizzle-kit push` after `auth generate` |
+| Cookies not set from a Server Action | Server Actions cannot set cookies by themselves | Add `nextCookies()` from `better-auth/next-js` as the last plugin |
 
 ## When NOT to use Better Auth
 
-- Existing NextAuth/Auth.js project that works fine → don't migrate (NextAuth v5 is solid; better-auth's edge is mainly for greenfield)
-- Need enterprise SSO / SAML / SCIM out of the box → Clerk or WorkOS will save you weeks
-- "Just sign in with Google" and nothing else, ever → NextAuth v5 is 5 lines and zero schema work
+- Existing NextAuth/Auth.js v4 project that works fine → don't migrate for its own sake (`next-auth` v5 never left beta; new work on Auth.js now happens inside Better Auth)
+- You want auth as a hosted service with a dashboard and support contract → Clerk or WorkOS
 
 ## When to choose Better Auth
 
 - New project on Next.js + Drizzle + Neon (the user's primary stack)
 - You want email/password + OAuth + 2FA without piecing together libraries
-- You're targeting edge runtimes
 - You want a typed session and don't want vendor lock-in
 
-## Sources
+## Sources (read 2026-11-14)
 
 - [Better Auth docs](https://www.better-auth.com/docs/introduction)
 - [Better Auth + Next.js integration](https://www.better-auth.com/docs/integrations/next)
-- [`better-auth` on npm](https://www.npmjs.com/package/better-auth)
-- [Lucia → Better Auth migration rationale (maintainer note)](https://lucia-auth.com/)
+- [CLI](https://better-auth.com/docs/concepts/cli) · [Drizzle adapter](https://better-auth.com/docs/adapters/drizzle) · [Passkey](https://better-auth.com/docs/plugins/passkey)
+- [1.7 upgrade guide](https://better-auth.com/docs/guides/1-7-upgrade-guide)
+- `npm view better-auth dist-tags` · `npm view @better-auth/cli deprecated`

@@ -22,6 +22,13 @@ One-stop self-diagnostics for the ATLAS system. Runs every validator in the cano
 | `knowledge` | Vault `engineering/` entry counts are consistent and carry no duplicate `KNOWLEDGE-NNN` IDs |
 | `skill-collisions` | No description-trigger collisions, frontmatter non-conformance, or over-broad scopes across skills |
 | `references` | Every script/hook referenced by automation (`settings.json`, `cleanup-config.json`, scheduled-tasks, `session-*.sh`) exists on disk |
+| `agents` | Every `agents/**/*.md` has a row in `agents/AGENTS.md`, and every row has a file |
+| `brain-coverage` | Every capability asset is reachable from a doc, system or router (the mirror of "no ghosts") |
+| `proposals` | No proposal marked approved that was never applied |
+| `capabilities` | Every capability CLAUDE.md routes work to exists on disk |
+| `skill-links` | Every relative markdown link inside a skill resolves |
+| `cli-version` | The installed Claude Code CLI is the latest release. Behind or ahead is a warning (updating is the user's step), offline shows `unknown`, and only a missing `claude` is a failure. The one validator that calls out to the network, for at most 5 seconds |
+| `sync-counts` | Counts written in the docs match the ground-truth snapshot (fix: `node scripts/sync-counts.js`) |
 | `systems` | Capability System manifests (`systems/*/SYSTEM.md`): skill/MCP/command/agent/rule refs resolve, detect patterns bounded, `registry.json` value-coherent, ids unique (self-skips when `systems/` absent) |
 
 ## Run it

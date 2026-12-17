@@ -10,7 +10,7 @@ A Lighthouse 100 and a beautiful headless-Chrome screenshot tell you nothing abo
 |--------|--------|---------------------------------------------|
 | **Chromium** | Chrome, Edge, Brave, Electron | Baseline — most of your testing already happens here |
 | **WebKit** | **Safari (macOS + every iOS browser)** | `position: sticky` inside `overflow` containers, `backdrop-filter`, canvas DPR scaling, `100vh` vs dynamic viewport, smooth-scroll inertia, date/time inputs, `-webkit-` fallbacks. **This is the iPhone audience — non-negotiable.** |
-| **Firefox** | Firefox | CSS scroll-driven animations (`animation-timeline` is **flag-only in Firefox** → your `@supports` fallback MUST carry the page), scrollbar width/gutter, subgrid, some `mask`/`clip-path` cases |
+| **Firefox** | Firefox | CSS scroll-driven animations (`animation-timeline` now ships in Firefox: MDN lists it Baseline "newly available" since Oct 2026, read 2026-11-14; older Firefox and Safari releases still lack it → your `@supports` fallback MUST carry the page), scrollbar width/gutter, subgrid, some `mask`/`clip-path` cases |
 
 WebKit is the one people skip and the one that bites — there is no Safari on Windows, so without this you are *never* seeing what iPhone users see. The Playwright WebKit engine is the real thing.
 
@@ -35,8 +35,8 @@ playwright install chromium firefox webkit
 
 ## Reading the result
 
-- **`desktopScrollDelta`** — mean per-frame pixel change across the scroll-through. This is the *feel* proof. A storytelling/animated page should show a healthy delta (the Mara kettle benchmark scored 91–97 across all three engines — the canvas scrub genuinely animating). **A delta near 0 on a page that was supposed to move means the animation is dead** — the script ran, `will-change` was set, and nothing visibly happened. That is the single hardest failure to catch by eye and the reason this metric exists. (A deliberately static page legitimately scores ~0 — you decide whether the page was supposed to move.)
-- **`reducedMotionOk`** — content still renders with `prefers-reduced-motion`. If false, your entrance is gating content visibility on an animation that reduced-motion users never receive — a real accessibility break.
+- **`desktopScrollDelta`** — mean per-frame pixel change across the scroll-through. This is the *feel* proof. A storytelling/animated page should show a healthy delta (one storytelling test build scored 91–97 across all three engines — the canvas scrub genuinely animating). **A delta near 0 on a page that was supposed to move means the animation is dead** — the script ran, `will-change` was set, and nothing visibly happened. That is the single hardest failure to catch by eye and the reason this metric exists. (A deliberately static page legitimately scores ~0 — you decide whether the page was supposed to move.)
+- **`reducedMotionOk`** — content still renders with `prefers-reduced-motion`. If false, your entrance is gating content visibility on an animation that reduced-motion users never receive — a real accessibility break. `reducedMotionHiddenText` names the laid-out headings, paragraphs and links stuck at opacity below 0.05 or `visibility: hidden` (any one makes the check false). `reducedMotionStillMovingDelta` is the pixel change 1.5 s after load; near 0 is right, a high value means motion still runs for reduced-motion users (report only, because a page can carry essential video).
 - **`consoleErrors` / `pageErrors`** — per engine. A WebKit-only error here is the classic "works in Chrome, blank on iPhone" bug, caught before the user finds it.
 - **The videos** — watch them. The frame-diff proves *something* moved; the video tells you whether it moved *well*. This is the only objective substitute for sitting in front of the running page.
 
@@ -53,8 +53,8 @@ playwright install chromium firefox webkit
 - **Always:** any public-facing site, any page with scroll-driven motion or a choreographed entrance, anything an iPhone will open.
 - **Skip:** throwaway internal tools, a static artifact you'll screenshot once. Don't spend three engines on a page nobody scrolls.
 
-Wire-in: this is **craft.md Step 4b** (after the deterministic audit, before presenting an animated/public build) and a **design-polish** pre-ship item. The audit-rules grep sheet checks the *code*; this checks the *rendered result* in the engines real people use.
+Wire-in: this is **craft.md Step 4b** (after the deterministic audit, before presenting an animated/public build) and a **polish pass** (`polish-pass.md`) pre-ship item. The audit-rules grep sheet checks the *code*; this checks the *rendered result* in the engines real people use.
 
 ---
 
-*Original synthesis from verified browser-support documentation (MDN, caniuse, WebKit/Mozilla release notes) plus this system's own field findings (the Mara kettle benchmark: clean across Chromium/Firefox/WebKit, motion 91–97). Verified 2026-06. The `verify-browsers.mjs` script is original. See ../NOTICE.md.*
+*Original synthesis from verified browser-support documentation (MDN, caniuse, WebKit/Mozilla release notes) plus this system's own field findings (one storytelling test build: clean across Chromium/Firefox/WebKit, motion 91–97). Verified 2026-06. The `verify-browsers.mjs` script is original. See ../NOTICE.md.*

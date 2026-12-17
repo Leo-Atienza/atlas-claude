@@ -11,9 +11,9 @@ Execute the workflow. Do not start coding until step 5 is signed off.
 
 ## Why this exists
 
-The Claude Code Insights report (2026-05-13) flagged 2+ sessions where the user supplied screenshots after Claude shipped a build that missed tab-bar overlaps, dark-mode breaks, and design-fidelity gaps (cartoon icons where blobs were specified, text overflow, etc.). The fix is structural: **list the gaps BEFORE writing code, not after the user notices**.
+Past sessions had the user supply screenshots after Claude shipped a build that missed tab-bar overlaps, dark-mode breaks, and design-fidelity gaps (cartoon icons where blobs were specified, text overflow, etc.). The fix is structural: **list the gaps BEFORE writing code, not after the user notices**.
 
-This is the exact reverse of `mobile-app-design` and `design-polish` — those are reactive review skills. This one is the pre-flight gate.
+This is the exact reverse of tactile's review mode (`/tactile review`) and impeccable's polish pass (`/impeccable polish`) — those are reactive review passes. This one is the pre-flight gate.
 
 ---
 
@@ -33,13 +33,19 @@ If either input is missing, **stop and ask**. Do not proceed with one-sided anal
 
 ## Step 2 — Choose the screenshot tool (with fallback)
 
-Check `~/.claude/logs/tool-health.json` for browser-preview failure counts. The in-app browser preview (`mcp__Claude_Browser__*`; earlier builds exposed it as `mcp__Claude_Preview__*`, which had chronic screenshot-timeout issues) is the default eyes — but confirm it's healthy first:
+Check `~/.claude/logs/tool-health.json` for browser-preview failure counts. The in-app browser preview (`mcp__Claude_Browser__*`) is the default eyes — but confirm it's healthy first:
 
 ```bash
-node -e "const h=require('~/.claude/logs/tool-health.json').tools; const r7=n=>{const t=h[n];return t&&t.failures?t.failures.filter(f=>new Date(f)>new Date(Date.now()-7*864e5)).length:0}; const shot=r7('mcp__Claude_Browser__computer')+r7('mcp__Claude_Preview__preview_screenshot'); const nav=r7('mcp__Claude_Browser__navigate')+r7('mcp__Claude_Preview__preview_eval'); console.log('screenshot 7d failures:', shot, '| navigate/eval 7d failures:', nav);"
+node -e "const h=require(require('os').homedir() + '/.claude/logs/tool-health.json').tools; const r7=n=>{const t=h[n];return t&&t.failures?t.failures.filter(f=>new Date(f)>new Date(Date.now()-7*864e5)).length:0}; console.log('screenshot 7d failures:', r7('mcp__Claude_Browser__computer'), '| navigate 7d failures:', r7('mcp__Claude_Browser__navigate'));"
 ```
 
-- **If failures in last 7d ≥ 3 for either** → skip the browser preview and fall back in CLAUDE.md order: (1) the `playwright-cli` skill (anthropic-skills symlink, runs locally), then (2) Docker-MCP Playwright (`mcp__MCP_DOCKER__browser_navigate` + `mcp__MCP_DOCKER__browser_take_screenshot` — check tool-health before trusting).
+(The legacy `mcp__Claude_Preview__*` namespace was renamed to `mcp__Claude_Browser__*`; those tool names no longer exist and their history was pruned from tool-health.json on 2026-07-26.)
+
+- **If failures in last 7d ≥ 3 for either** → skip the browser preview and fall back in the `skills/RULES-OPERATIONS.md` § Visual verification order:
+  1. **`shot.mjs` (headless, default fallback)** — `node ~/.claude/skills/impeccable/scripts/shot.mjs <url-or-path> <out.png> --viewport 1280x900`. No pane, no dev server, no Docker; accepts a bare file path. Match the design's viewport with `--viewport` (mobile: `390x844` / `360x800`). Exit 1 = mechanically broken page.
+  2. the `playwright-cli` skill (anthropic-skills symlink, runs locally)
+
+  Note: browser-preview screenshot failures are usually the pane being closed in the desktop UI (`the Browser pane is not displayed, so the page is not compositing frames`), not a broken server — see `skills/RULES-OPERATIONS.md` § Visual verification. Don't retry-loop it; take fallback (1).
 - **Otherwise** → use the browser preview (`mcp__Claude_Browser__preview_start` → `computer` with `action:"screenshot"`; `read_page` for structure/text).
 - **If the whole chain fails** → ask the user to paste a screenshot of the running app.
 
@@ -47,9 +53,14 @@ node -e "const h=require('~/.claude/logs/tool-health.json').tools; const r7=n=>{
 
 ## Step 3 — Capture both artifacts
 
-1. Open the design reference. If it's a URL, fetch and view it as an image (use `mcp__MCP_DOCKER__browser_take_screenshot` after navigating, or `WebFetch` if it's a static image URL).
+1. Open the design reference. If it's a URL, fetch and view it as an image (screenshot it with the Step 2 tool — `shot.mjs <url> <out.png>` or the browser preview's `navigate` + `computer` screenshot — or `WebFetch` if it's a static image URL).
 2. Capture the current build output via the chosen tool (Step 2). Match the design's viewport size — for mobile, resize to 390×844 (iPhone) or 360×800 (Android) before screenshotting.
 3. Hold both side-by-side in your context. Reading code is not a substitute — you need pixels.
+4. **Crop the real assets from an image reference** (v10.22; screenshot-to-code's asset rule, abi/screenshot-to-code, MIT, re-implemented). Logos, icons, illustrations and product photos that appear in a screenshot or mockup are taken from it, not redrawn or generated:
+   - list one asset occurrence at a time: what it looks like, where it sits, and which screenshot it is in;
+   - crop it with the local image-editing lane: `uv run ~/.claude/skills/image-editing/scripts/image_edit.py <ref.png> --crop T,R,B,L -o public/assets/<name>.png` (pixels trimmed from each edge);
+   - upscale a low-resolution crop with the same script rather than stretching it in CSS, and strip phone frames and status bars from device shots before cropping;
+   - never use the whole screenshot as a background or layout layer; generate only what can't be cropped, and list those in Step 4 as gaps.
 
 ---
 
@@ -103,7 +114,7 @@ Print:
 
 For each accepted gap:
 1. Make the minimum code change that addresses it
-2. After all changes, re-run Step 3 (capture current build)
+2. After all changes, re-run Step 3 (capture current build). With a reference image, add `--compare <reference.png>` to the `shot.mjs` call: it writes `<out>-compare.png` (reference, build, 50 % overlay, heatmap) and names the three 3x3 cells that differ most in colour and in layout. Use those cells to find open gaps, not to replace the checklist.
 3. Re-list any remaining gaps as a checklist with status: `[x]` closed, `[ ]` still open, `[!]` regressed
 4. Loop back to Step 5 if any gap is open or regressed
 
@@ -118,4 +129,4 @@ For each accepted gap:
 ## Notes for future evolution
 
 - If the `weekly-mcp-health` scheduled task flags the browser preview as healthy again, this skill's Step 2 fallback rationale should be re-audited.
-- If a Stitch MCP server appears, integrate it directly here for design-source-of-truth rather than scraping URLs.
+- A Stitch MCP server is connected (`mcp__stitch__list_screens`, `mcp__stitch__get_screen`, `mcp__stitch__download_file`): for a Stitch reference, pull the screen and its image through it instead of scraping the URL.

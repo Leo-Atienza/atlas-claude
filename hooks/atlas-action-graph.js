@@ -17,7 +17,7 @@ require('./lib'); // F5: auto-instrument per-hook health on exit (lib.js IIFE)
  *
  * Called by:
  *   - post-tool-monitor.js   → logRetrieval() on every matched tool call
- *   - context-guard.js       → isDuplicateRead() advisory before Read tool fires
+ *   - the `check` CLI case   → isDuplicateRead() (no hook calls it: the Read advisory never ran and was removed in v10.47)
  *   - precompact-reflect.sh  → compactDigest() for hot-set survival (Tier 2)
  *
  * Design goals:
@@ -72,9 +72,7 @@ function isEnabled() {
 
 // ── Storage primitives ──────────────────────────────────────────────
 function ensureDir() {
-  if (!fs.existsSync(AG_DIR)) {
-    try { fs.mkdirSync(AG_DIR, { recursive: true }); } catch (_) {}
-  }
+  if (!fs.existsSync(AG_DIR)) require('./lib').ensureDir(AG_DIR); // v10.31 F25: lib.js's fail-open mkdir
 }
 
 function sanitizeId(s) {
@@ -722,7 +720,7 @@ function statsRollup(sessionId) {
       }
     } catch (_) { /* fall through — append anyway if read fails */ }
 
-    fs.appendFileSync(statsFile, JSON.stringify(line) + "\n");
+    require("./lib").appendLine(statsFile, JSON.stringify(line));
     return line;
   } catch (err) {
     process.stderr.write(
@@ -755,6 +753,60 @@ function pruneOldSessions(maxAgeDays = 7) {
     }
   } catch (_) {}
   return removed;
+}
+
+/**
+ * Most recent session whose recorded cwd matches `cwd` and whose state file
+ * is younger than `maxAgeHours`. Null when nothing matches. Used by the
+ * SessionStart carryover so hot sets can't leak across projects.
+ */
+function latestSessionForCwd(cwd, maxAgeHours = 48) {
+  const wantCanon = canonicalPath(cwd || process.cwd());
+  const cutoff = Date.now() - maxAgeHours * 3600 * 1000;
+  ensureDir();
+  let best = null;
+  try {
+    const files = fs.readdirSync(AG_DIR).filter((n) => /\.state\.json$/.test(n));
+    for (const name of files) {
+      const fp = path.join(AG_DIR, name);
+      let stat;
+      try { stat = fs.statSync(fp); } catch (_) { continue; }
+      if (stat.mtimeMs < cutoff) continue;
+      let parsed;
+      try { parsed = JSON.parse(fs.readFileSync(fp, "utf8")); } catch (_) { continue; }
+      if (!parsed || !parsed.cwd) continue;
+      if (canonicalPath(parsed.cwd) !== wantCanon) continue;
+      if (!best || stat.mtimeMs > best.mtime) {
+        best = { sessionId: name.replace(/\.state\.json$/, ""), mtime: stat.mtimeMs };
+      }
+    }
+  } catch (_) {}
+  return best ? best.sessionId : null;
+}
+
+/**
+ * Session-stop bookkeeping in ONE process (v10.14 — was four node spawns in
+ * session-stop.sh): stats rollup, KG `retrieved_in` triples for the top-3
+ * read targets (+ `user session_in <project>` for non-git sessions), and the
+ * hot-file digest for the L1 hot cache. Returns the digest ('' when empty).
+ * Every step is fail-open and independent.
+ */
+function sessionStop(sessionId, { budget = 400, project, sessionIn = false, from } = {}) {
+  try { statsRollup(sessionId); } catch (_) {}
+  try {
+    const kg = require("./atlas-kg");
+    const proj = project || path.basename(process.cwd());
+    const today = from || new Date().toISOString().slice(0, 10);
+    if (sessionIn && proj) kg.addTriple("user", "session_in", proj, { valid_from: today });
+    const files = ((hotSet(sessionId, 2000) || {}).items || [])
+      .filter((i) => String(i.key || "").startsWith("read:"))
+      .slice(0, 3);
+    for (const it of files) {
+      const base = path.basename(String(it.target || it.key).replace(/^read:/, ""));
+      if (base) kg.addTripleUnique(base, "retrieved_in", proj, { valid_from: today, source: "action-graph hot set" });
+    }
+  } catch (_) {}
+  try { return compactDigest(sessionId, budget) || ""; } catch (_) { return ""; }
 }
 
 // ── CLI ─────────────────────────────────────────────────────────────
@@ -912,36 +964,54 @@ function cli() {
       break;
     }
     case "latest-for-cwd": {
-      // Find the most recent state file whose recorded cwd matches --cwd.
-      // Prints the session_id on success, nothing on no match. Used by
-      // session-start.sh §7i so carryover can't leak across projects.
-      const wantCwd = flags.cwd || process.cwd();
-      const maxAgeH = parseInt(flags.hours || "48", 10);
-      const wantCanon = canonicalPath(wantCwd);
-      const cutoff = Date.now() - maxAgeH * 3600 * 1000;
-
-      ensureDir();
-      let best = null;
-      try {
-        const files = fs.readdirSync(AG_DIR).filter((n) => /\.state\.json$/.test(n));
-        for (const name of files) {
-          const fp = path.join(AG_DIR, name);
-          let stat;
-          try { stat = fs.statSync(fp); } catch (_) { continue; }
-          if (stat.mtimeMs < cutoff) continue;
-          let parsed;
-          try { parsed = JSON.parse(fs.readFileSync(fp, "utf8")); } catch (_) { continue; }
-          if (!parsed || !parsed.cwd) continue;
-          if (canonicalPath(parsed.cwd) !== wantCanon) continue;
-          if (!best || stat.mtimeMs > best.mtime) {
-            best = {
-              sessionId: name.replace(/\.state\.json$/, ""),
-              mtime: stat.mtimeMs,
-            };
-          }
-        }
-      } catch (_) {}
-      if (best) console.log(best.sessionId);
+      // Most recent session whose recorded cwd matches --cwd. Prints the
+      // session_id on success, nothing on no match.
+      const sid = latestSessionForCwd(flags.cwd || process.cwd(), parseInt(flags.hours || "48", 10));
+      if (sid) console.log(sid);
+      break;
+    }
+    case "carryover-for-cwd": {
+      // session-start.sh §7i in ONE process (v10.14): latest-for-cwd + carryover.
+      // Prints the carryover digest, or nothing when no matching session exists.
+      const sid = latestSessionForCwd(flags.cwd || process.cwd(), parseInt(flags.hours || "48", 10));
+      if (!sid) break;
+      const out = carryoverDigest(sid, parseInt(flags.n || "5", 10));
+      if (out) console.log(out);
+      break;
+    }
+    case "stop": {
+      // session-stop.sh bookkeeping in ONE process (v10.14): rollup + KG
+      // triples + digest. Prints the digest (nothing when the graph is empty).
+      const session = positional[0];
+      if (!session) {
+        return console.error(
+          "Usage: atlas-action-graph stop <session_id> [--budget=400] [--project=<name>] [--from=YYYY-MM-DD] [--session-in] [--extract-stdin]"
+        );
+      }
+      const digest = sessionStop(session, {
+        budget: parseInt(flags.budget || "400", 10),
+        project: flags.project,
+        from: flags.from,
+        sessionIn: args.includes("--session-in"),
+      });
+      if (args.includes("--extract-stdin")) {
+        // v10.16: session-stop.sh's second node spawn (atlas-extractor
+        // extract-stdin --summary) folded into this one. The handoff body
+        // arrives on stdin; the reply is `<ATLAS_EXTRACT summary>\x1e<digest>`
+        // — a record separator the shell splits with parameter expansion, no
+        // parser spawn. Both halves are byte-identical to what the two
+        // processes printed (the summary via atlas-extractor.extractSummary).
+        let data = "";
+        process.stdin.setEncoding("utf8");
+        process.stdin.on("data", (c) => (data += c));
+        process.stdin.on("end", () => {
+          let summary = "";
+          try { summary = require("./atlas-extractor").extractSummary(data); } catch (_) { /* fail-open */ }
+          process.stdout.write(summary + "\x1e" + (digest || ""));
+        });
+        break;
+      }
+      if (digest) console.log(digest);
       break;
     }
     default:
@@ -961,6 +1031,8 @@ function cli() {
       console.log("  unpin <session> <key_or_target>");
       console.log("  prune [--days=7]                             — clean old session files");
       console.log("  latest-for-cwd --cwd=<path> [--hours=48]     — most-recent session_id whose state.cwd matches");
+      console.log("  carryover-for-cwd --cwd=<path> [--hours=48] [--n=5] — latest-for-cwd + carryover in one process (SessionStart)");
+      console.log("  stop <session> [--budget=400] [--project=<name>] [--from=DATE] [--session-in] — rollup + KG triples + digest (Stop)");
   }
 }
 
@@ -978,6 +1050,8 @@ module.exports = {
   stats,
   statsRollup,
   pruneOldSessions,
+  latestSessionForCwd,
+  sessionStop,
   getKey,
   keyTarget,
   canonicalPath,
